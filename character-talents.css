@@ -25,14 +25,10 @@
 .preset-books button { color:#e4d0f3; }
 .preset-books small { color:#a5d9bf; }
 .preset-books em { display:none; }
-.talent-detail-dialog { width:min(460px,calc(100vw - 32px)); box-sizing:border-box; max-height:80vh; overflow:auto; padding:20px; border:1px solid #9471ae; border-radius:12px; background:linear-gradient(145deg,#2e203d,#151a27); color:#ece3f4; box-shadow:0 20px 80px #0009; }
-.talent-detail-dialog::backdrop { background:#080b15b8; backdrop-filter:blur(3px); }
-.talent-detail-dialog header { display:flex; align-items:center; gap:12px; }
-.talent-detail-dialog header img { width:48px; height:48px; image-rendering:pixelated; }
+.talent-detail-dialog header img { width:38px; height:38px; image-rendering:pixelated; }
 .talent-detail-dialog h3 { margin:0 0 4px; font-size:17px; }
 .talent-detail-dialog header span,.talent-detail-dialog small { color:#baa8cc; font-size:12px; }
-.talent-detail-dialog header button { margin-left:auto; padding:3px 9px; background:#ffffff08; border:1px solid #725586; color:#e8d6f4; font-size:22px; }
-.talent-detail-dialog p { font-size:14px; line-height:1.6; margin:18px 0 10px; }
+.talent-detail-dialog p { font-size:14px; line-height:1.5; margin:10px 0 0; }
 @media(max-width:700px) { .game-talent-book>footer { padding:10px 0 80px; } .preset-books { left:0; right:auto; } }
 @media(prefers-reduced-motion:reduce) { .game-talent-book .talent-card { transition:none; } }
 

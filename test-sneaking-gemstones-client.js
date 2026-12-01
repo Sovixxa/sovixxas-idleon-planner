@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),crypto=require('node:crypto'),G=require('./sneaking-gemstones'),{handler,expressionEnd}=require('./client-source-utils');
-const file=process.env.IDLEON_CLIENT_PATH||(fs.existsSync('../audit/gemstone-live-N-oct28.js')?'../audit/gemstone-live-N-oct28.js':'../audit/N.js'),source=fs.readFileSync(file,'utf8');
+const file=process.env.IDLEON_CLIENT_PATH||['../audit/N-installed-nov15.js','../audit/gemstone-live-N-oct28.js','../audit/N.js'].find(path=>fs.existsSync(path)),source=fs.readFileSync(file,'utf8');
 // Read constants independently; never seed the reference client with our own catalog.
 const entries=Array.from({length:8},(_,id)=>{const match=source.match(new RegExp('\\.h\\.NjGem'+id+'="([^"]+)"\\.split'));assert(match,'Missing client gem '+id);return match[1].split(' ');});
 entries.forEach((r,id)=>assert.deepEqual(G.catalog[id].slice(0,3),[r[2],Number(r[3]),Number(r[5])]));
@@ -18,7 +18,15 @@ const clientNinja=m._customBlock_Ninja;m._customBlock_Ninja=()=>0;
 for(const write of writes)for(let id=0;id<8;id++)for(const current of [9999900,10000000,20000000]){options[233+id]=current;ninja[60]=['NjGem'+id,999];vm.runInNewContext('(function(){'+write+'}).call({_DN2:60})',env);assert.equal(options[233+id],current+1000);checks++;}
 m._customBlock_Ninja=clientNinja;
 // Inspect and execute the original null-cleanup/save path, proving no 10M clamp there.
-const saveEnd=source.indexOf('u.addSaveEntryList("OptLacc",a.engine.getGameAttribute("OptionsListAccount"))'),saveStart=source.lastIndexOf('if(0!=a.engine.getGameAttribute("OptionsListAccount").length)',saveEnd);assert(saveStart>=0);const save=source.slice(saveStart,saveEnd)+'u.addSaveEntryList("OptLacc",a.engine.getGameAttribute("OptionsListAccount"));';let saved;env.u={addSaveEntryList:(key,value)=>{assert.equal(key,'OptLacc');saved=JSON.parse(JSON.stringify(value));}};for(let id=0;id<8;id++)options[233+id]=20001000;vm.runInNewContext('(function(){'+save+'})()',env);for(let id=0;id<8;id++)assert.equal(saved[233+id],20001000);
+const saveCall='u.addSaveEntryList("OptLacc",a.engine.getGameAttribute("OptionsListAccount"))';
+const saveEnd=source.indexOf(saveCall),saveStart=source.lastIndexOf('0!=a.engine.getGameAttribute("OptionsListAccount").length)',saveEnd);
+assert(saveEnd>saveStart&&saveStart>=0);
+// v1.25 uses the save call in the next loop initializer. Run that call independently of the loop body.
+const save='if('+source.slice(saveStart,saveEnd).replace(/for\($/,'')+saveCall+';';
+let saved;env.u={addSaveEntryList:(key,value)=>{assert.equal(key,'OptLacc');saved=JSON.parse(JSON.stringify(value));}};
+for(let id=0;id<8;id++)options[233+id]=20001000;
+vm.runInNewContext('(function(){let e,f,g,i,s,r;'+save+'})()',env);
+for(let id=0;id<8;id++)assert.equal(saved[233+id],20001000);
 for(let id=0;id<8;id++)assert(G.base(id,20000000)>G.base(id,10000000));
 const results={client:file,sha256:crypto.createHash('sha256').update(source).digest('hex'),checks,consumePaths:writes.length,counterBefore:10000000,counterAfter:10001000,savePreserves:20001000,conclusion:'No 10M cap in inspected client collection, bonus and save paths.'};
 fs.writeFileSync('../audit/gemstone-client-audit-results.json',JSON.stringify(results,null,2));fs.writeFileSync('../audit/gemstone-consume-save-evidence.js',writes.join(';\n')+';\n'+save);console.log(JSON.stringify(results));

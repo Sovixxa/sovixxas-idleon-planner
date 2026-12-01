@@ -29,7 +29,27 @@ for(const ch of result.characters){
  for(const row of ch.breakdown){assert(c.CookingExp.guides[row.name],row.name);assert(Number.isFinite(row.value),row.name);if(row.kind==='multi')product*=row.value;else sum+=row.value;}
  assert(Math.abs(Math.max(.1,sum*product)/ch.value-1)<1e-12,'Displayed sources must reproduce total');
  assert(ch.breakdown.find(r=>r.name==='Cooking efficiency and prowess').value<=1);
+ if(ch.level>0){
+  assert(Number.isFinite(ch.afk)&&ch.afk>=.01);
+  assert(Math.abs(ch.expPerHour/(100*ch.afk*ch.value)-1)<1e-12);
+  const base=15*Math.floor(Math.max(1,(ch.cookingEff/1000)**(.25+ch.cookingProwess)));
+  assert(Math.abs(ch.ladlesPerDay/(base*ch.afk)-1)<1e-12);
+  assert(ch.doubleLadles>=0);
+ }
 }
+
+const parsed=c.PrayerMath.parseData(structuredClone(raw.data),raw.charNames,raw.companion,raw.guildData,raw.serverVars||{},raw.accountCreateTime,raw.tournament);
+const original=parsed.characters[0];
+const ownCard=Object.values(parsed.account.cards).find(card=>card.rawName==='mini4a');
+assert(ownCard?.amount>0,'The fixture must own Mutated Mush');
+const evaluate=character=>c.PrayerMath.getSkillExpMulti('cooking',character,parsed.characters,parsed.account,c.PrayerMath.getMaxDamage(character,parsed.characters,parsed.account));
+const row=(exp,name)=>exp.breakdown.find(value=>value.name===name).value;
+assert.equal(row(evaluate({...original,cards:{equippedCards:[]}}),'Cooking EXP cards'),0,'An owned Mutated Mush does not buff an unequipped character');
+assert(row(evaluate({...original,cards:{equippedCards:[ownCard]}}),'Cooking EXP cards')>0,'The equipped Mutated Mush supplies its EXP bonus');
+const syntheticChow={name:'APOCALYPSE_CHOW',level:10,funcX:'add',x1:2,x2:0,funcY:'add',y1:1,y2:0};
+const chowCharacter={...original,flatTalents:[...original.flatTalents.filter(t=>t.name!==syntheticChow.name),syntheticChow],chow:{finished:[80]}};
+assert.equal(row(evaluate(chowCharacter),'Apocalypse Chow'),2,'Chow caps the map count at the talent’s second value');
+
 assert.equal(JSON.stringify(raw),before,'Do not mutate imported save');
 c.onmessage({data:{}});assert(result.missing);
 console.log('Cooking EXP: account-wide coverage, 46 cap/breakpoint/soft-cap guides, saved caps, Chef box contribution, roster ranges, maxed filtering, reconciliation and immutability passed.');

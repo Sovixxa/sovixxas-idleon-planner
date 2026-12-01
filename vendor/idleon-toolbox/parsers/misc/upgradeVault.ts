@@ -151,26 +151,21 @@ const getVaultDollarValue = (index: number, bonus: number, ctx: any): string | n
 }
 
 
-const getVaultUpgMaxLevel = (index: any, baseMaxLevel: any, accountData: any) => {
-  const base = (Number(baseMaxLevel) || 0) + ((research[63] || []).includes(String(index)) ? 25 * getEventShopBonus(accountData,65) : 0);
-  const bundlePurchased = isBundlePurchased(accountData?.bundles, 'bon_u') ? 1 : 0;
-  const bundleBonus = Math.max(0, Math.min(10, 10 * bundlePurchased));
-
-  const glimboEntry = accountData?.minehead?.glimbo?.find((g: any) => g.vaultIdx === index);
+export const getVaultUpgMaxLevel = (
+  index: number,
+  baseMaxLevel: number,
+  accountData: any,
+  glimboEntry = accountData?.minehead?.glimbo?.find((entry: any) => entry.vaultIdx === index)
+) => {
+  const baseMax = Number(baseMaxLevel) || 0;
+  const eventBonus = (research[63] || []).includes(String(index)) ? 25 * getEventShopBonus(accountData, 65) : 0;
+  const bundleBonus = isBundlePurchased(accountData?.bundles, 'bon_u') ? 10 : 0;
+  const base = baseMax + eventBonus;
   if (glimboEntry) {
-    const trades = glimboEntry.trades;
-    if (glimboEntry.flag) {
-      const grid169Level = getResearchGridBonus(accountData, 169, 1);
-      const eventShop40 = getEventShopBonus(accountData, 40);
-      return base + bundleBonus + Math.round((1 + grid169Level + eventShop40) * trades);
-    }
-    return base + bundleBonus + trades;
+    const levelsPerTrade = glimboEntry.flag ? 1 + getResearchGridBonus(accountData, 169, 1) + getEventShopBonus(accountData, 40) : 1;
+    return Math.round(base + bundleBonus + levelsPerTrade * glimboEntry.trades);
   }
-
-  if (base >= 2) {
-    return base + bundleBonus;
-  }
-  return base;
+  return Math.round(base + (baseMax >= 2 ? bundleBonus : 0));
 }
 
 const getCostToMax = (upgrades: any, index: any, accountData: any) => {

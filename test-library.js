@@ -41,7 +41,11 @@ const fakeMath={getBookLvRange:()=>({minBookLv:101,maxBookLv:125}),getTimeToNext
 const data={Tower:[0,1,0,0,0,0,0,0,5]},account={accountOptions:Array(56).fill(0),timeAway:{BookLib:100}};
 let model=M.build(account,[],data,fakeMath,1000000);assert.equal(model.timers[0].at,1000000+(14400-100)*1000);assert(!model.timers.find(t=>t.target===20).ready);assert(model.timers.find(t=>t.target===20).at>model.timers.find(t=>t.target===5).at);
 account.accountOptions[55]=20;model=M.build(account,[],data,fakeMath,1000000);assert(model.timers.find(t=>t.target===20).ready);assert.equal(model.timers[0].target,21);assert(model.timers.find(t=>t.target===40).at>model.timers[0].at);
-model=M.build(account,[],data,fakeMath,null);assert.equal(model.count,null);assert.equal(model.timers.length,0);
+model=M.build(account,[],data,fakeMath,null);assert.equal(model.count,20);assert.equal(model.timers.length,0);
+account.accountOptions[55]=40;account.timeAway={};
+model=M.build(account,[],data,fakeMath,1000000);assert.equal(model.count,40);assert.equal(model.automation,true);assert.equal(model.timers.length,0);
+account.accountOptions[55]=null;
+model=M.build(account,[],data,fakeMath,1000000);assert.equal(model.count,null);
 console.log('Library: cap reconciliation, complete save, non-mutating decode, timestamp restoration, increasing waits, ready milestones, and missing timestamp pass.');
 
 const tracked=M.characterBooks([{playerId:0,name:'Test',selectedTalentPreset:1,flatTalents:[{skillIndex:0,name:'HEALTH'},{skillIndex:10,name:'EXCLUDED'},{skillIndex:1,name:'MANA'},{skillIndex:615,name:'STAR'}]}],{SM_0:{0:125,1:150},SL_0:{0:0,1:150},SLpre_0:{0:100,1:0}},150);

@@ -74,9 +74,13 @@
   }
   function createController({loadAdapter,apply,canApply=()=>true,onStatus=()=>{},onReceive=()=>{},schedule=setTimeout,cancel=clearTimeout}){
     let adapterPromise,adapter,unsubscribe,epoch=0,busy=false,pending=null,lastSignature='',connected=false,logoutTask=Promise.resolve(),loginAbort,retryTimer=null,retryCount=0;
+    let accountId=null,hasCompleteSave=false,heldPartial=false;
     let status={phase:'disconnected',pending:false,lastReceived:null,lastApplied:null,message:'Not connected'};
     const publish=patch=>{status={...status,...patch,pending:!!pending,connected,busy};onStatus({...status});};
-    const stop=()=>{if(retryTimer!==null)cancel(retryTimer);retryTimer=null;if(unsubscribe)unsubscribe();unsubscribe=null;pending=null;lastSignature='';};
+    const stop=()=>{if(retryTimer!==null)cancel(retryTimer);retryTimer=null;if(unsubscribe)unsubscribe();unsubscribe=null;};
+    function resetSaveTracking(){
+      accountId=null;hasCompleteSave=false;heldPartial=false;pending=null;lastSignature='';
+    }
     function recover(error,token){
       if(token!==epoch)return;
       const code=String(error?.code||'');
@@ -98,42 +102,54 @@
       try{
         if(apply(item.raw)===false)throw Error('Invalid save');
         lastSignature=item.signature;pending=null;
-        publish({lastApplied:Date.now(),message:item.warning||'Cloud save applied',phase:'connected'});return true;
+        hasCompleteSave=!item.warning;
+        const warning=heldPartial?'Showing the last complete cloud save. Retry to refresh missing details.':item.warning;
+        publish({lastApplied:Date.now(),message:warning||'Cloud save applied',phase:warning?'partial':'connected'});return true;
       }catch{publish({phase:'error',message:'Could not load the new cloud save. Your previous save is still available; retry or use a JSON export.'});return false;}
     }
     function listen(user,token){
-      stop();connected=true;publish({phase:'connecting',message:'Waiting for the account’s cloud save…'});
+      stop();
+      if(user.uid!==accountId){resetSaveTracking();accountId=user.uid;}
+      connected=true;publish({phase:'connecting',message:'Waiting for the account’s cloud save…'});
       unsubscribe=adapter.subscribe(user,packet=>{
         if(token!==epoch)return;
         if(packet.waiting){publish({phase:'reconnecting',message:'Waiting for the server. The displayed save may be out of date.'});return;}
         retryCount=0;if(retryTimer!==null)cancel(retryTimer);retryTimer=null;
+        const received=Date.now();
+        const completePending=!!pending&&!pending.warning;
+        heldPartial=!!packet.warning&&(hasCompleteSave||completePending);
+        if(heldPartial){
+          publish({phase:'partial',lastReceived:received,message:pending?'A complete save is ready to apply. Retry to refresh missing details.':'Showing the last complete cloud save. Retry to refresh missing details.'});
+          return;
+        }
         const signature=JSON.stringify(packet.raw);
         // Read-only sampling can continue while the UI defers applying a save.
         try{onReceive(packet.raw);}catch{/* Optional observers must not interrupt sync. */}
-        if(signature===lastSignature){pending=null;publish({phase:'connected',message:packet.warning||'Connected · save unchanged'});return;}
+        const phase=packet.warning?'partial':'connected';
+        if(signature===lastSignature){pending=null;publish({phase,message:packet.warning||'Connected · save unchanged'});return;}
         pending={raw:packet.raw,signature,warning:packet.warning};
-        publish({phase:'connected',lastReceived:Date.now(),message:packet.warning||'New cloud save received'});
+        publish({phase,lastReceived:received,message:packet.warning||'New cloud save received'});
         if(canApply())applyPending();
       },error=>recover(error,token));
     }
     async function connect(method,credentials,recovery=false,options={}){
       if(busy)return;
-      if(!recovery)retryCount=0;
+      if(!recovery){retryCount=0;resetSaveTracking();}
       const token=++epoch;stop();if(!recovery)connected=false;busy=true;
       loginAbort=new AbortController();const signal=loginAbort.signal;
-      publish({phase:'connecting',method,googleCode:null,lastReceived:null,lastApplied:null,message:'Connecting to Idleon…'});
+      publish({phase:'connecting',method,googleCode:null,...(recovery?{}:{lastReceived:null,lastApplied:null}),message:'Connecting to Idleon…'});
       try{
         await logoutTask;if(token!==epoch)return;
         const service=await getAdapter();if(token!==epoch)return;
         const user=method==='resume'?await service.currentUser({refresh:recovery}):await service.login(method,credentials,{...options,signal,onCode:googleCode=>{if(token===epoch)publish({googleCode,message:'Enter the code on Google, approve access, then return here. Waiting for approval…'});}});
         if(token!==epoch){await service.logout();return;}
-        if(!user){connected=false;publish({phase:'disconnected',message:'Sign in to connect your account.'});return;}
+        if(!user){connected=false;resetSaveTracking();publish({phase:'disconnected',message:'Sign in to connect your account.'});return;}
         publish({googleCode:null});listen(user,token);
       }catch(error){if(method==='resume')recover(error,token);else if(token===epoch)publish({phase:'error',message:safeError(error)});}
       finally{busy=false;publish({googleCode:null});}
     }
     async function disconnect(){
-      const token=++epoch;loginAbort?.abort();stop();connected=false;publish({phase:'disconnected',googleCode:null,lastReceived:null,lastApplied:null,message:'Disconnected · displayed save kept locally'});
+      const token=++epoch;loginAbort?.abort();stop();resetSaveTracking();connected=false;publish({phase:'disconnected',googleCode:null,lastReceived:null,lastApplied:null,message:'Disconnected · displayed save kept locally'});
       logoutTask=logoutTask.then(()=>adapter?.logout()).catch(()=>{if(token===epoch)publish({phase:'error',message:'Updates stopped, but sign-out failed. Close this tab to end the session.'});});
       await logoutTask;
     }
@@ -199,7 +215,15 @@
             if(results[0].status==='rejected')throw results[0].reason;
             const names=results[0].value;
             if(!names||typeof names!=='object'||!Object.keys(names).length)throw Error('No characters');
-            const raw={data,charNames:Array.isArray(names)?names:Object.keys(names).sort((a,b)=>Number(a)-Number(b)).map(key=>names[key])};
+            const charNames=Array.isArray(names)?names:[];
+            if(!Array.isArray(names)){
+              for(const [key,name] of Object.entries(names)){
+                // IdleOn uses twelve zero-based character slots. Preserve holes in keyed responses.
+                if(/^(?:[0-9]|1[01])$/.test(key))charNames[Number(key)]=name;
+              }
+              if(!charNames.length)charNames.push(...Object.values(names));
+            }
+            const raw={data,charNames};
             const fields=['charNames','companion','serverVars','guildData'],missing=[];
             for(let i=1;i<results.length;i++){if(results[i].status==='fulfilled')raw[fields[i]]=results[i].value;else missing.push(fields[i]);}
             next({raw,warning:missing.length?'Cloud save received; some companion, guild, or server details are unavailable. Retry to refresh them.':''});

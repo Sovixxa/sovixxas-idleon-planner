@@ -35,6 +35,59 @@
   ];
   for(const [id,name,world,icon] of moreCategories){categories.push({id,name,world});categoryIcons[id]=icon;}
   categories.push({id:'cmp_skills',name:'Skills',world:'skills'});
+  categories.push({id:'cmp_artifactChance',name:'Artifact Find Chance',world:5,showAll:true});
+  for(const [id,name] of [['cmp_constructionExp','Construction EXP'],['cmp_buildRate','Build Rate'],['cmp_flaggyRate','Flaggy Rate']]){categories.push({id,name,world:3});categoryIcons[id]='nav-Construction.png';}
+  categoryIcons.cmp_artifactChance='nav-Sailing.png';
+  function artifactComparisonRows(result){
+    const values=result?.boats?.[0]?.values;
+    if(!values)return [];
+    // Captain traits and Undead Battalion are boat-specific, not account bonuses.
+    return (root.SailingArtifactChance?.rows||[]).flatMap((source,index)=>{
+      if(index===1||index===21)return [];
+      const value=Number.isFinite(values[index])?values[index]:null;
+      return [{id:String(index),name:source.name,value,unit:source.group==='Multiplier'?'×':'%',group:source.group,status:value===null?'unknown':'active'}];
+    });
+  }
+  function artifactChanceRows(raw,signal){
+    return new Promise((resolve,reject)=>{
+      if(signal.aborted){reject(new Error('Cancelled'));return;}
+      const worker=new Worker('sailing-artifact-worker.js');
+      const finish=(error,result)=>{clearTimeout(timer);signal.removeEventListener('abort',cancel);worker.terminate();if(error)reject(error);else resolve(artifactComparisonRows(result));};
+      const cancel=()=>finish(new Error('Cancelled'));
+      const timer=setTimeout(()=>finish(new Error('Sailing comparison timed out')),60000);
+      signal.addEventListener('abort',cancel,{once:true});
+      worker.onerror=()=>finish(new Error('Could not read Sailing bonuses'));
+      worker.onmessage=event=>finish(event.data.error?new Error(event.data.error):null,event.data.result);
+      worker.postMessage(raw);
+    });
+  }
+  function renderArtifactList(host,first,second,key='cmp_artifactChance'){
+    const {left,right,pairs}=pairsFor(first,second,key);
+    const title=document.createElement('h3');title.textContent=categories.find(c=>c.id===key).name;host.append(title);
+    const note=document.createElement('p');note.className='json-skills-note';note.textContent=key==='cmp_artifactChance'?'Account bonuses · Captain traits and Undead Battalion excluded.':'Saved board rates · Contributions include directional boosts. Small cog bonuses are already included in saved character rates.';host.append(note);
+    if(!left.length||!right.length){host.append('This comparison is unavailable in one or both saves.');return;}
+    const controls=document.createElement('div');controls.className='json-tome-controls';controls.innerHTML='<input type="search" placeholder="Find a bonus…" aria-label="Find a comparison bonus"><label><input type="checkbox"> Changes only</label>';host.append(controls);
+    const list=document.createElement('div');list.className='json-artifact-list';host.append(list);
+    const format=(value,unit)=>value==null?'—':root.ProgressionModels.fmt(value)+unit;
+    const strength=r=>r?.value==null?0:r.unit==='×'?Math.max(0,Math.log(r.value)):Math.max(0,r.value);
+    function paint(){
+      list.replaceChildren();const query=controls.querySelector('input[type=search]').value.toLowerCase(),changedOnly=controls.querySelector('input[type=checkbox]').checked;
+      for(const group of (key==='cmp_artifactChance'?['Multiplier','Additive','Davey Jones pool']:['Total rate','Rate contributions','Bonuses'])){
+        const rows=pairs.filter(p=>(p.b||p.a).group===group&&(!changedOnly||isChanged(p))&&(p.b||p.a).name.toLowerCase().includes(query)).sort((a,b)=>strength(b.b||b.a)-strength(a.b||a.a));
+        if(!rows.length)continue;
+        const section=document.createElement('section'),heading=document.createElement('h4');heading.textContent=group==='Multiplier'?'Multipliers':group==='Additive'?'Additive bonuses':group;section.append(heading);
+        const labels=document.createElement('div');labels.className='json-artifact-line json-artifact-labels';for(const text of ['Bonus','Loaded','Pasted']){const span=document.createElement('span');span.textContent=text;labels.append(span);}section.append(labels);
+        const max=Math.max(1,...rows.map(p=>strength(p.b||p.a)));
+        for(const pair of rows){const r=pair.b||pair.a,line=document.createElement('div'),name=document.createElement('span'),before=document.createElement('span'),after=document.createElement('strong');line.className='json-artifact-line';name.textContent=r.name;before.textContent=format(pair.a?.value,r.unit);after.textContent=format(pair.b?.value,r.unit);
+          if(pair.a?.value!=null&&pair.b?.value!=null&&pair.a.value!==pair.b.value){const delta=pair.b.value-pair.a.value,change=document.createElement('small');change.className=delta>0?'json-gain':'json-loss';change.textContent=(delta>0?'+':'')+root.ProgressionModels.fmt(delta)+(r.unit==='%'?' pp':r.unit);after.append(change);}
+          line.style.setProperty('--bonus-strength',100*strength(pair.b||pair.a)/max+'%');line.append(name,before,after);section.append(line);
+        }
+        list.append(section);
+      }
+      if(!list.children.length)list.textContent='No matching bonuses.';
+    }
+    controls.querySelector('input[type=search]').oninput=paint;controls.querySelector('input[type=checkbox]').onchange=paint;paint();
+  }
   categoryIcons.cmp_skills='ClassIcons42.png';
   for(const [id,name,icon] of [['equipment','Equipment','EquipmentHats1.png'],['loadouts','Loadouts','nav-StarSigns.png'],['inventory','Inventory & Capacity','InvBag1.png'],['progress','Progress','Quest1.png']]){categories.push({id:'cmp_'+id,name,world:'skills'});categoryIcons['cmp_'+id]=icon;}
   const holeSections={holeSchematics:'Engineer',holeMajik:'Majik',holeStudies:'Studies',holeMeasurements:'Measurements',holeFloors:'Cavern Floors',holeResources:'Resource Caverns',holeBravery:'Bravery',holeJustice:'Justice',holeWisdom:'Wisdom',holeSanctum:'Sanctum',holeBell:'Bell',holeWell:'Well',holeFountain:'Fountain',holeHarp:'Harp',holeLamp:'Lamp',holeDawgDen:'Dawg Den',holeJars:'Jars',holeGambit:'Gambit'};
@@ -59,7 +112,7 @@
     const note=document.createElement('p');note.textContent='Open a category to inspect the individual changes. Unavailable categories are shown separately from unchanged ones.';host.append(note);
     const grid=document.createElement('div');grid.className='json-overview';host.append(grid);
     for(let world=1;world<=7;world++){const section=document.createElement('section'),heading=document.createElement('h4');withIcon(heading,'World '+world,'assets/'+worldIcons[world-1]);section.append(heading);
-      for(const category of categories.filter(c=>c.world===world)){const {left,right,pairs}=pairsFor(first,second,category.id),count=pairs.filter(isChanged).length,button=document.createElement('button');button.type='button';withIcon(button,category.name,'assets/'+categoryIcons[category.id]);const badge=document.createElement('span');badge.className='json-overview-count';badge.textContent=!left.length||!right.length?'Unavailable':count?count+' changed':'No changes';button.append(badge);button.onclick=()=>select(category);section.append(button);}grid.append(section);
+      for(const category of categories.filter(c=>c.world===world)){const {left,right,pairs}=pairsFor(first,second,category.id),count=pairs.filter(isChanged).length,button=document.createElement('button');button.type='button';withIcon(button,category.name,'assets/'+categoryIcons[category.id]);const badge=document.createElement('span');badge.className='json-overview-count';badge.textContent=['cmp_artifactChance','cmp_constructionExp','cmp_buildRate','cmp_flaggyRate'].includes(category.id)&&!Object.hasOwn(first,category.id)?'Open to compare':!left.length||!right.length?'Unavailable':count?count+' changed':'No changes';button.append(badge);button.onclick=()=>select(category);section.append(button);}grid.append(section);
     }
   }
   function renderSkills(host,first,second){
@@ -151,7 +204,7 @@
     const paint=()=>{direction.textContent=(['delta','value','change'].includes(sort.value)!==reverse)?'Descending \u2193':'Ascending \u2191';const body=table.querySelector('tbody');body.replaceChildren();const shown=pairs.filter(p=>(all.checked||changed(p))&&String((p.b||p.a).name).toLowerCase().includes(search.value.toLowerCase())).sort((x,y)=>{const val=p=>sort.value==='value'?p.b?.value:typeof p.a?.value==='number'&&typeof p.b?.value==='number'?p.b.value-p.a.value:null;const xv=val(x),yv=val(y);if(['delta','value'].includes(sort.value)){if(xv==null&&yv!=null)return 1;if(yv==null&&xv!=null)return -1;}const diff=sort.value==='game'?Number(String((x.b||x.a).id).replace('Refinery',''))-Number(String((y.b||y.a).id).replace('Refinery','')):sort.value==='change'?Number(changed(y))-Number(changed(x)):['delta','value'].includes(sort.value)?(yv??0)-(xv??0):0;return (diff||String((x.b||x.a).name).localeCompare(String((y.b||y.a).name),undefined,{numeric:true}))*(reverse?-1:1);});
       for(const pair of shown){const row=document.createElement('tr'),name=document.createElement('th');name.scope='row';withIcon(name,(pair.b||pair.a).name,(pair.b||pair.a).icon||'assets/'+categoryIcons[category.id],'assets/'+categoryIcons[category.id]);row.append(name);
         for(const entry of [pair.a,pair.b]){const cell=document.createElement('td');cell.textContent=text(entry);if(typeof entry?.value==='number')cell.title=entry.value.toLocaleString('en-US',{maximumFractionDigits:20});if(!collection&&entry?.effect){const effect=document.createElement('small');effect.textContent=entry.effect;cell.append(effect);}row.append(cell);}
-        const change=document.createElement('td');change.className='json-change-pill';change.textContent=unavailable(pair)?'Unavailable':!changed(pair)?'Unchanged':collection?(pair.b.status==='maxed'?'Gained':'Lost'):'Updated';if(!unavailable(pair)&&typeof pair.a?.value==='number'&&typeof pair.b?.value==='number'){const diff=pair.b.value-pair.a.value;change.textContent=diff===0&&changed(pair)?'Updated':(diff>0?'+':'')+root.ProgressionModels.fmt(diff);change.title=diff.toLocaleString('en-US',{maximumFractionDigits:20});change.className=diff>0?'json-gain':diff<0?'json-loss':'';}row.append(change);body.append(row);
+        const change=document.createElement('td');change.className='json-change-pill';change.textContent=unavailable(pair)?'Unavailable':!changed(pair)?'Unchanged':collection?(pair.b.status==='maxed'?'Gained':'Lost'):'Updated';if(!unavailable(pair)&&typeof pair.a?.value==='number'&&typeof pair.b?.value==='number'){const diff=pair.b.value-pair.a.value;change.textContent=diff===0&&changed(pair)?'Updated':(diff>0?'+':'')+root.ProgressionModels.fmt(diff)+((pair.b||pair.a).unit==='%'?' pp':(pair.b||pair.a).unit||'');change.title=diff.toLocaleString('en-US',{maximumFractionDigits:20});change.className=diff>0?'json-gain':diff<0?'json-loss':'';}row.append(change);body.append(row);
       }
       if(!shown.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=4;cell.textContent='No matching changes. Enable Show unchanged to see all entries.';row.append(cell);body.append(row);}
     };search.oninput=paint;all.onchange=paint;sort.onchange=paint;direction.onclick=()=>{reverse=!reverse;direction.textContent=reverse?'Descending ↓':'Ascending ↑';paint();};paint();
@@ -221,6 +274,50 @@
       for(let world=1;world<=7;world++){const button=document.createElement('button');button.type='button';button.className='skill-tab'+(activeWorld===world?' active':'');withIcon(button,'W'+world,'assets/'+worldIcons[world-1]);button.setAttribute('aria-pressed',String(activeWorld===world));button.onclick=()=>{activeWorld=world;activeCategory=categories.find(c=>c.world===world)?.id;tabs();show();};worlds.append(button);}
       for(const category of categories.filter(c=>c.world===activeWorld)){const button=document.createElement('button');button.type='button';button.className='skill-tab'+(category.id===activeCategory?' active':'');withIcon(button,category.name,'assets/'+categoryIcons[category.id]);button.setAttribute('aria-pressed',String(category.id===activeCategory));button.onclick=()=>{activeCategory=category.id;tabs();show();};categoryTabs.append(button);}
     }
+    let artifactSaves=null,artifactPending=null,artifactController=null,constructionPending=null,constructionController=null;
+    function resetArtifact(){constructionController?.abort();constructionController=null;constructionPending=null;artifactController?.abort();artifactController=null;artifactPending=null;artifactSaves=null;}
+    function showArtifacts(){
+      if(Object.hasOwn(decoded[0],'cmp_artifactChance')){renderArtifactList(results,...decoded);return;}
+      results.textContent='Reading artifact bonuses…';
+      if(artifactPending)return;
+      const current=decoded,token=request,saves=artifactSaves,controller=artifactController=new AbortController();
+      artifactPending=(async()=>{
+        const first=await artifactChanceRows(saves[0],controller.signal);
+        const second=await artifactChanceRows(saves[1],controller.signal);
+        if(request!==token||controller.signal.aborted)return;
+        // Do not mutate the shared BonusSystems cache.
+        decoded=decoded.map((groups,index)=>({...groups,cmp_artifactChance:index?second:first}));
+        artifactPending=null;
+        if(activeCategory==='cmp_artifactChance'&&host.contains(results))show();
+      })().catch(()=>{
+        if(request!==token||controller.signal.aborted)return;
+        artifactPending=null;
+        if(activeCategory==='cmp_artifactChance'&&host.contains(results)){
+          results.textContent='Could not read artifact bonuses. ';
+          const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent='Retry';retry.onclick=()=>{results.replaceChildren();showArtifacts();};results.append(retry);
+        }
+      });
+    }
+    function showConstruction(){
+      if(Object.hasOwn(decoded[0],activeCategory)){renderArtifactList(results,...decoded,activeCategory);return;}
+      results.textContent='Reading Construction rates…';
+      if(constructionPending)return;
+      const current=decoded,token=request,saves=artifactSaves,controller=constructionController=new AbortController();
+      const read=raw=>new Promise((resolve,reject)=>{
+        const worker=new Worker('construction-compare-worker.js');
+        const finish=(error,groups)=>{clearTimeout(timer);controller.signal.removeEventListener('abort',cancel);worker.terminate();error?reject(error):resolve(groups);};
+        const cancel=()=>finish(new Error('Cancelled')),timer=setTimeout(()=>finish(new Error('Timed out')),30000);
+        controller.signal.addEventListener('abort',cancel,{once:true});
+        worker.onerror=()=>finish(new Error('Could not read Construction rates'));
+        worker.onmessage=e=>finish(e.data.error?new Error(e.data.error):null,e.data.groups);worker.postMessage(raw);
+      });
+      constructionPending=(async()=>{
+        const first=await read(saves[0]),second=await read(saves[1]);
+        if(request!==token||controller.signal.aborted)return;
+        decoded=decoded.map((groups,i)=>({...groups,...(i?second:first)}));constructionPending=null;
+        if(['cmp_constructionExp','cmp_buildRate','cmp_flaggyRate'].includes(activeCategory)&&host.contains(results))show();
+      })().catch(()=>{if(request!==token||controller.signal.aborted)return;constructionPending=null;if(['cmp_constructionExp','cmp_buildRate','cmp_flaggyRate'].includes(activeCategory)&&host.contains(results)){results.textContent='Could not read Construction rates. ';const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent='Retry';retry.onclick=showConstruction;results.append(retry);}});
+    }
     const sectionTabs={};
     function renderSections(first,second,category){
       const rows=[...comparisonRows(first,category.id),...comparisonRows(second,category.id)],sections=[...new Set(rows.map(r=>r.section||r.group||'Progress'))];
@@ -231,7 +328,7 @@
       const key=category.id==='cmp_hole'?'cmp_hole_section':category.id;categoryIcons[key]=categoryIcons[category.id];const prepare=groups=>({...filtered(groups),[key]:filtered(groups)[category.id]});
       renderComparison(content,prepare(first),prepare(second),{...category,id:key,name:category.name+' · '+active});
     }
-    function show(){results.replaceChildren();if(!activeCategory){results.textContent='No comparisons added for World '+activeWorld+' yet.';return;}if(!decoded){results.textContent='Compare two saves to see this category.';return;}const [first,second]=decoded;status.textContent='Comparison ready. Select a world and category.';if(activeCategory==='overview')renderOverview(results,first,second,category=>{activeWorld=category.world;activeCategory=category.id;tabs();show();});else if(activeCategory==='cmp_skills')renderSkills(results,first,second);else if(['cmp_equipment','cmp_loadouts','cmp_inventory','cmp_progress'].includes(activeCategory))renderCharacterComparison(results,first,second,categories.find(c=>c.id===activeCategory));else if(activeCategory==='cmp_spelunking')renderSpelunking(first,second);else if(activeCategory==='cmp_obols')renderObols(results,first,second);else if(activeCategory==='cmp_gallery')renderGallery(first,second);else if(['cmp_hole','cmp_minehead','cmp_jelly','cmp_sneaking','cmp_equinox','dungeons','clamworks'].includes(activeCategory))renderSections(first,second,categories.find(c=>c.id===activeCategory));else if(activeCategory==='tome')renderTome(first,second);else renderComparison(results,first,second,categories.find(c=>c.id===activeCategory));}
+    function show(){results.replaceChildren();if(!activeCategory){results.textContent='No comparisons added for World '+activeWorld+' yet.';return;}if(!decoded){results.textContent='Compare two saves to see this category.';return;}const [first,second]=decoded;status.textContent='Comparison ready. Select a world and category.';if(activeCategory==='overview')renderOverview(results,first,second,category=>{activeWorld=category.world;activeCategory=category.id;tabs();show();});else if(activeCategory==='cmp_skills')renderSkills(results,first,second);else if(['cmp_equipment','cmp_loadouts','cmp_inventory','cmp_progress'].includes(activeCategory))renderCharacterComparison(results,first,second,categories.find(c=>c.id===activeCategory));else if(activeCategory==='cmp_spelunking')renderSpelunking(first,second);else if(activeCategory==='cmp_obols')renderObols(results,first,second);else if(activeCategory==='cmp_gallery')renderGallery(first,second);else if(activeCategory==='cmp_artifactChance')showArtifacts();else if(['cmp_constructionExp','cmp_buildRate','cmp_flaggyRate'].includes(activeCategory))showConstruction();else if(['cmp_hole','cmp_minehead','cmp_jelly','cmp_sneaking','cmp_equinox','dungeons','clamworks'].includes(activeCategory))renderSections(first,second,categories.find(c=>c.id===activeCategory));else if(activeCategory==='tome')renderTome(first,second);else renderComparison(results,first,second,categories.find(c=>c.id===activeCategory));}
     tabs();show();
     area.value=draft;
     const saveNote=host.querySelector('[data-save-note]');
@@ -242,10 +339,16 @@
       if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)){saveNote.textContent='Paste a complete save export before saving.';return;}
       try{root.localStorage.setItem(savedJsonKey,draft);restored=false;saveNote.textContent='Saved in this browser. This JSON will return when you reopen the comparison.';}catch{saveNote.textContent='Could not save: browser storage is full or unavailable.';}
     };
-    area.oninput=()=>{request++;decoded=null;restored=false;saveNote.textContent='';draft=area.value;results.replaceChildren();status.textContent='Select Compare JSONs to refresh the results.';};
-    host.querySelector('[data-clear]').onclick=()=>{draft='';restored=false;render(host,getLoadedJson);};
+    area.oninput=()=>{resetArtifact();request++;decoded=null;restored=false;saveNote.textContent='';draft=area.value;results.replaceChildren();status.textContent='Select Compare JSONs to refresh the results.';};
+    host.querySelector('[data-clear]').onclick=()=>{
+      resetArtifact();request++;draft='';restored=false;
+      let removed=true;
+      try{root.localStorage.removeItem(savedJsonKey);}catch{removed=false;}
+      render(host,getLoadedJson);
+      if(!removed)host.querySelector('[data-save-note]').textContent='Could not remove the stored JSON from this browser.';
+    };
     host.querySelector('[data-compare]').onclick=async()=>{
-      const token=++request;decoded=null;results.replaceChildren();const before=getLoadedJson();
+      resetArtifact();const token=++request;decoded=null;results.replaceChildren();const before=getLoadedJson();
       if(before==null){status.textContent='Import your save using the main JSON import first.';return;}
       let after;
       try{after=JSON.parse(draft);}catch(error){status.textContent='Second JSON is invalid: '+error.message;area.focus();return;}
@@ -255,7 +358,7 @@
         const first=await root.BonusSystems.getRowsAsync(before);
         const second=await root.BonusSystems.getRowsAsync(after);
         if(token!==request||!host.contains(results))return;
-        decoded=[first,second];host.querySelector('[data-input]').open=false;status.textContent='Comparison ready. Select a world and category.';show();
+        artifactSaves=[before,after];decoded=[first,second];host.querySelector('[data-input]').open=false;status.textContent='Comparison ready. Select a world and category.';show();
       }catch(error){if(token===request&&host.contains(results))status.textContent='Could not read account progress. Check that the second JSON is a complete save export.';}
 
     };

@@ -4,11 +4,22 @@ const parse=v=>{if(typeof v==='string'){try{return JSON.parse(v)}catch{}}return 
 const text=v=>String(v??'').replace(/[_@|]/g,' ').replace(/\s+/g,' ').trim(),fmt=v=>root.ProgressionModels.fmt(v);
 const effect=(v,b)=>text(v).replace(/\}x/g,fmt(1+n(b)/100)+'x').replace(/[{$^]/g,fmt(b));
 const title=v=>text(v).replace(/^[+{}%$^x ]+/,'');
+function zenithPrice(base,growth,level){
+ const price=level+base*Math.pow(growth,level);
+ return price<1e6?Math.floor(price):price;
+}
 function build(d,raw){
  const data=parse(raw?.data)||raw||{},s=parse(data.Spelunk)||[],r=parse(data.Research)||[],opt=parse(data.OptionsListAccount??data.OptLacc)||[],c=root.WORLD7_CATALOG,a=root.ENDGAME_ASSETS||{},out={};
  const art=id=>a.images?.includes(id)?`assets/${id}.png`:null;
  const row=(name,bonus,level,icon,extra={})=>({name:text(name),effect:text(bonus),level:typeof level==='number'?`Lv ${fmt(level)}`:level,icon:art(icon),status:typeof level==='number'?(level>0?'active':'missing'):'active',...extra});
- const zen=d.get('zenithMarket');if(zen)out.zenithMarket=zen.bonuses.map(x=>row(x.data.name,effect(x.data.description,x.getBonus()),`Lv ${x.level} / ${x.data.maxLevel}`,'Zenith',{status:x.level>=x.data.maxLevel?'maxed':x.level?'active':'missing',marketClusters:zen.depositedClusters,marketLevel:x.level,marketMax:x.data.maxLevel,marketCost:x.data.unlockCost*Math.pow(x.data.costExponent,x.level),summary:`${fmt(zen.depositedClusters)} deposited clusters · ${fmt(zen.nonDepositedClusters.reduce((v,x)=>v+x.quantity,0))} in inventory/storage`,detail:`${x.level>=x.data.maxLevel?'Maximum level reached.':'Base next-level cost: '+fmt(x.data.unlockCost*Math.pow(x.data.costExponent,x.level))+' clusters.'} Bonus per level: ${x.data.bonusPerLevel}.`}));
+ const zen=d.get('zenithMarket');if(zen)out.zenithMarket=zen.bonuses.map(x=>{
+  const price=zenithPrice(Number(x.data.unlockCost),Number(x.data.costExponent),Number(x.level));
+  const maxed=x.level>=x.data.maxLevel;
+  return row(x.data.name,effect(x.data.description,x.getBonus()),`Lv ${x.level} / ${x.data.maxLevel}`,'Zenith',{
+   status:maxed?'maxed':x.level?'active':'missing',marketClusters:zen.depositedClusters,marketLevel:x.level,marketMax:x.data.maxLevel,
+   marketCost:maxed?null:price,summary:`${fmt(zen.depositedClusters)} deposited clusters · ${fmt(zen.nonDepositedClusters.reduce((v,x)=>v+x.quantity,0))} in inventory/storage`,
+   detail:`${maxed?'Maximum level reached.':'Next level costs '+fmt(price)+' clusters.'} Bonus per level: ${x.data.bonusPerLevel}.`});
+ });
  const fish=d.get('bigFish');if(fish)out.bigFish=fish.bonuses.map(x=>row(x.data.name,effect(x.data.desc,x.getBonus()),x.level,`Advice_Fish_${x.index}`,{fishLevel:x.level,fishCeiling:x.data.x0,fishRequired:x.getUnlockLevelRequired(),fishNext:effect(x.data.desc,(x.level+1)/(101+x.level)*x.data.x0),status:x.unlocked?'active':'missing',cost:x.getUpgradeCost(),detail:`Requires total account Lv ${fmt(x.getUnlockLevelRequired())}. Bonus approaches ${x.data.x0}% with diminishing returns. Next: ${effect(x.data.desc,(x.level+1)/(101+x.level)*x.data.x0)}.`}));
  const reef=d.get('coralReef');if(reef)out.coralReef=reef.upgrades.map(x=>row(['Brain Coral','Carnation Coral','Anemone Coral','Pillar Coral','Paragorgia Coral','Staghorn Coral'][x.index]||`Reef ${x.index+1}`,x.getBonusText(),`Lv ${x.level} / ${x.data.x0}`,`Coral${x.index}`,{reefLevel:x.level,reefMax:x.data.x0,reefOwned:reef.ownedCoral,reefDaily:reef.dailyCoralGains,reefCost:x.data.x1*Math.pow(x.data.x2,x.level),status:!x.unlocked?'missing':x.level>=x.data.x0?'maxed':'active',summary:`${fmt(reef.ownedCoral)} coral · ${fmt(reef.dailyCoralGains)} generated daily`,detail:`${x.unlocked?'Unlocked reef.':'Not yet unlocked.'} Base upgrade cost: ${fmt(x.data.x1*Math.pow(x.data.x2,x.level))} coral before discounts.`}));
  const kid=d.get('coralKid');if(kid)out.coralKid=kid.coralKidBonuses.map(x=>row(`Coral Kid ${x.index+1}`,effect(x.bonus.split('Total Bonus:')[0].split('(Your Divinity')[0],x.getBonus()),x.level,`CoralKid${x.index}`,{cost:x.getUpgradeCost(),detail:'Cost is Divinity points. Base benefit shown; character-specific Minor Link scaling and account-dependent totals are not included.'}));
@@ -30,5 +41,5 @@ function build(d,raw){
  }
  return out;
 }
-root.EndgameModels={build};
+root.EndgameModels={build,zenithPrice};
 })(typeof window!=='undefined'?window:globalThis);

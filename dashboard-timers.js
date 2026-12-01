@@ -3,7 +3,7 @@
 const valid=n=>n!==null&&n!==undefined&&n!==''&&Number.isFinite(Number(n));
 const minimum=values=>{const finite=values.filter(valid).map(Number);return finite.length?Math.min(...finite):null;};
 const SOURCES={companions:'TimeAway',syphonCharge:'PVStatList_0',closestFullWorship:'PVStatList_0',dungeonHappyHour:'TimeAway',randomEvents:'TimeAway',sailingTrades:'Sailing',library:'TimeAway',minibosses:'OptLacc|OptionsListAccount',featherRestart:'OptLacc|OptionsListAccount',megaFeatherRestart:'OptLacc|OptionsListAccount',fisherooReset:'OptLacc|OptionsListAccount',greatestCatch:'OptLacc|OptionsListAccount',megaFleshRestart:'Bubba',printer:'Print',closestTrap:'PldTraps_0',closestFlag:'FlagP',closestBuilding:'Tower',closestSalt:'Refinery',equinox:'Dream',bravery:'Holes',justice:'Holes',wisdom:'Holes',villagers:'Holes',coinFill:'Holes',marbleFill:'Holes',cropsReady:'FarmPlot',researchLevelUp:'Research',sushiFuelFull:'Sushi',observationInsight:'Research',royalNodeCap:'RoyalG',overstim:'Spelunk'};
-const PAGES={companions:'pets',syphonCharge:'worship',closestFullWorship:'worship',dungeonHappyHour:'dungeons',randomEvents:'events',sailingTrades:'sailing',library:'construction',minibosses:'deathNote',bonusTimeLeft:'votes',meritocracyTimeLeft:'meritocracy',featherRestart:'orion',megaFeatherRestart:'orion',fisherooReset:'poppy',greatestCatch:'poppy',megaFleshRestart:'bubba',printer:'printer',closestTrap:'trapping',closestFlag:'construction',closestBuilding:'construction',closestSalt:'refinery',equinox:'equinox',bravery:'holeBravery',justice:'holeJustice',wisdom:'holeWisdom',villagers:'hole',coinFill:'holeFountain',marbleFill:'holeFountain',cropsReady:'farming',researchLevelUp:'research',sushiFuelFull:'sushi',observationInsight:'research',royalNodeCap:'royalArmory',overstim:'spelunking'};
+const PAGES={companions:'pets',syphonCharge:'worship',closestFullWorship:'worship',dungeonHappyHour:'dungeons',randomEvents:'events',sailingTrades:'sailing',library:'library',minibosses:'deathNote',bonusTimeLeft:'votes',meritocracyTimeLeft:'meritocracy',featherRestart:'orion',megaFeatherRestart:'orion',fisherooReset:'poppy',greatestCatch:'poppy',megaFleshRestart:'bubba',printer:'printer',closestTrap:'trapping',closestFlag:'construction',closestBuilding:'construction',closestSalt:'refinery',equinox:'equinox',bravery:'holeBravery',justice:'holeJustice',wisdom:'holeWisdom',villagers:'hole',coinFill:'holeFountain',marbleFill:'holeFountain',cropsReady:'farming',researchLevelUp:'research',sushiFuelFull:'sushi',observationInsight:'research',royalNodeCap:'royalArmory',overstim:'spelunking'};
 function calculate(entry,a,c,M,now,raw){
  const key=entry.key,source=SOURCES[key]||'TimeAway',base={page:PAGES[key]||null};
  if(!source.split('|').some(k=>raw[k]!=null))return {...base,status:'unknown',message:'Save is missing '+source};
@@ -30,7 +30,13 @@ function calculate(entry,a,c,M,now,raw){
   closestFullWorship:()=>{const v=M.getClosestWorshiper(c);return valid(v.timeLeft)?due(now+v.timeLeft,'Next full charge',{character:v.character}):inactive('No character is gaining worship charge');},
   dungeonHappyHour:()=>{if(!a.serverVars?.HappyHours)return unknown('Server Happy Hour schedule is missing.');const list=M.calcHappyHours(a.serverVars.HappyHours)||[];return list.length?due(new Date(list[0]).getTime(),'Next Dungeon Happy Hour'):inactive('No upcoming Happy Hour in the server schedule');},
   randomEvents:()=>{const events=M.getRandomEvents(a)||[],next=events.find(x=>x.date>now);return next?due(next.date,'Next random event',{event:next.eventName}):unknown('No next event is available in the server schedule.');},
-  sailingTrades:()=>{const trade=a.sailing?.trades?.[0];return trade?due(new Date(trade.date).getTime(),'Next sailing trade',{item:trade.rawName}):inactive('No sailing trade scheduled');},
+  sailingTrades:()=>{
+   for(const trade of a.sailing?.trades||[]){
+    const startsAt=new Date(trade.date).getTime();
+    if(startsAt>now)return due(startsAt,'Next sailing trade',{item:trade.rawName});
+   }
+   return inactive('No sailing trade scheduled');
+  },
   library:()=>a.libraryTimes?seconds(a.libraryTimes.next,'Next library book',{booksStored:a.libraryTimes.bookCount,breakpoints:a.libraryTimes.breakpoints?.map(b=>({books:b.label||b.breakpoint,seconds:b.time}))}):unknown('Library data is missing.'),
   minibosses:()=>{const bosses=M.getMiniBossesData(a).filter(x=>x.unlocked);return {...base,status:bosses.some(x=>x.current>=2)?'ready':'waiting',message:'Spawn counters advance on logged-in daily resets',details:bosses.map(x=>({name:x.name,spawns:x.current,dailyResetsToNext:x.maxed?0:x.daysTillNext,maxed:x.maxed}))};},
   featherRestart:()=>a.accountOptions?.[253]>0?rateTime(a.owl?.upgrades?.[4]?.cost,a.owl?.feathers,a.owl?.featherRate,1):inactive('Orion is not unlocked'),
@@ -55,7 +61,14 @@ function calculate(entry,a,c,M,now,raw){
   researchLevelUp:()=>{const best=c.reduce((b,x)=>(x.skillsInfo?.research?.level||0)>(b?.skillsInfo?.research?.level||0)?x:b,null),s=best?.skillsInfo?.research;return s?{...rateTime(s.expReq,s.exp,a.research?.researchEXPrateTOT),details:{character:best.name,nextLevel:s.level+1}}:inactive('No research character available');},
   sushiFuelFull:()=>rateTime(a.sushiStation?.fuel?.cap,a.sushiStation?.fuel?.current,a.sushiStation?.fuel?.generation),
   observationInsight:()=>{const values=(a.research?.observations||[]).filter(o=>o.found&&o.lensTypes?.includes(1)&&o.realInsightExpRate>0).map(o=>({name:o.name,nextLevel:o.insightLevel+1,dueAt:now+Math.max(0,(o.insightExpREQ-o.insightExp)/o.realInsightExpRate)*3600000}));const next=minimum(values.map(o=>o.dueAt));return next===null?inactive('No observation is actively gaining insight'):due(next,'Next observation insight level',values);},
-  royalNodeCap:()=>{const outposts=(a.royalGuardian?.outposts||[]).filter(o=>o.mode!==1&&o.connectedNodes?.length);if(!outposts.length)return inactive('No collection outposts are connected');const next=minimum(outposts.map(o=>o.hoursToNodeCap));return next===null?seconds(0,'All connected resources are empty'):seconds(next*3600,'Next outpost resource reaches its cap');},
+  royalNodeCap:()=>{
+   const outposts=(a.royalGuardian?.outposts||[]).filter(o=>o.mode!==1&&o.connectedNodes?.length);
+   if(!outposts.length)return inactive('No collection outposts are connected');
+   const next=minimum(outposts.map(o=>o.hoursToNodeCap));
+   if(next!==null)return seconds(next*3600,'Next outpost resource reaches its cap');
+   const allExhausted=outposts.every(o=>o.connectedNodes.every(node=>node.exhausted===true));
+   return allExhausted?seconds(0,'All connected resources are empty'):inactive('No connected resources are being collected');
+  },
   overstim:()=>rateTime(a.spelunking?.overstimEffectiveReq,a.spelunking?.overstimEffectiveCurrent,a.spelunking?.overstimRate)
  };
  function fountain(tier){const bar=a.hole?.caverns?.theFountain?.fountainBars?.find(b=>b.tier===tier);return bar?bar.progress>=bar.req?seconds(0):valid(bar.timeToFullMs)?due(now+bar.timeToFullMs,'Fountain bar full'):inactive('Fountain bar has no production rate'):inactive('Fountain bar not unlocked');}

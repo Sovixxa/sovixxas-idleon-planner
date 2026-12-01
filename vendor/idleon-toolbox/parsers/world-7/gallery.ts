@@ -7,7 +7,8 @@ import {
   getEventShopBonus,
   getKillRoyShopBonus,
   isCompanionBonusActive,
-  isCompanionLvl2Active
+  isCompanionLvl2Active,
+  isBundlePurchased
 } from '@parsers/misc';
 import { getLegendTalentBonus } from '@parsers/world-7/legendTalents';
 import { getBubbleBonus } from '@parsers/world-2/alchemy';
@@ -319,7 +320,7 @@ export const getPodiumsOwned = (rawSpelunk: any, account: any) => {
   const emporiumBonus = getJadeEmporiumBonus(account, 'Another_Gallery_Podium') ?? 0;
   const gemShopBonus = account?.gemShopPurchases?.find((value: any, index: any) => index === 40) ?? 0;
   const loreBonus = getLoreBonus(account, 5) ? 1 : 0;
-  const artifact = isArtifactAcquired(account?.sailing?.artifacts, 'Deathskull')?.bonus ?? 0;
+  const artifact = isArtifactAcquired(account?.sailing?.artifacts, 'Deathskull')?.acquired ?? 0;
   const eventShopBonus = getEventShopBonus(account, 26);
 
   return Math.min(19, 1 +
@@ -336,7 +337,7 @@ export const getLv2PodiumsOwned = (account: any) => {
   const companionBonus = isCompanionBonusActive(account, 42) ? account?.companions?.list?.at(42)?.bonus : 0;
   const gemShopBonus = Math.floor((account?.gemShopPurchases?.find((value: any, index: any) => index === 40) ?? 0) / 2);
   const lv3Podiums = getLv3PodiumsOwned(account);
-  const legendBonus = getLegendTalentBonus(account, 9);
+  const legendBonus = getLegendTalentBonus(account, 9) ?? 0;
   const artifact = isArtifactAcquired(account?.sailing?.artifacts, 'Deathskull')?.acquired ?? 0;
   const artifactBonus = Math.max(0,
     Math.min(2, Math.round(artifact) - 2) -
@@ -362,8 +363,9 @@ export const getLv4PodiumsOwned = (account: any) => {
   const companionLvl2Bonus = isCompanionLvl2Active(account, 28) ? 1 : 0;
   const eventShopBonus = getEventShopBonus(account, 29);
   const artifact = isArtifactAcquired(account?.sailing?.artifacts, 'Deathskull')?.acquired ?? 0;
-  const sailingBonus = Math.min(1, Math.floor(artifact / 6));
-  return Math.min(1, companionBonus) + Math.min(1, companionLvl2Bonus) + eventShopBonus + sailingBonus;
+  const sailingBonus = Math.min(1, Math.floor(artifact / 6)) + Math.min(1, Math.floor(artifact / 7));
+  const bundleBonus = Number(Boolean(isBundlePurchased(account?.bundles, 'ban_m')));
+  return Math.round(Math.min(1, companionBonus) + Math.min(1, companionLvl2Bonus) + eventShopBonus + sailingBonus + bundleBonus);
 }
 
 export const getAllTrophies = (rawSpelunk: any, account: any, character?: any) => {

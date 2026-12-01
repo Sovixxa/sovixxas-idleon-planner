@@ -1,15 +1,16 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const site=process.env.AUDIT_DIST==='1'?path.join(__dirname,'dist'):__dirname;
 (async()=>{const browser=await chromium.launch({headless:true});try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('http://localhost:7338/**',async route=>{const pathname=decodeURIComponent(new URL(route.request().url()).pathname);if(pathname.startsWith('/__'))return route.fulfill({contentType:'application/json',body:'{}'});const file=path.resolve(__dirname,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(__dirname+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png'})[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});});
+ await page.route('http://localhost:7338/**',async route=>{const pathname=decodeURIComponent(new URL(route.request().url()).pathname);if(pathname.startsWith('/__'))return route.fulfill({contentType:'application/json',body:'{}'});const file=path.resolve(site,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(site+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png'})[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});});
 
  await page.goto('http://localhost:7338/');
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('idleon:navigate',{detail:'gaming'})));
  await page.locator('[data-w5-tab="bonuses"]').evaluate(el=>el.click());
  await page.waitForFunction(()=>document.querySelector('[data-gaming-status]')?.textContent.includes('Import a complete'));
- await page.evaluate(text=>{document.getElementById('jsonInput').value=text;document.getElementById('parseBtn').click();},fs.readFileSync('../example json.txt','utf8'));
+ await page.locator('#fileInput').setInputFiles(path.join(__dirname,'..','example json.txt'));
  await page.waitForFunction(()=>/^(Save age|Imported):/.test(document.getElementById('qolFreshness').textContent),{},{timeout:60000});
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('idleon:navigate',{detail:'gaming'})));
  await page.locator('[data-w5-tab="bonuses"]').click();
@@ -93,6 +94,21 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  await page.keyboard.press('Escape');
  await page.locator('[data-w5-tab="garden"]').click();
  assert.equal(await page.locator('.gaming-bonuses').count(),0);
+ await page.locator('[data-w5-tab="logbook"]').click();
+ const logbook=page.getByRole('region',{name:'Gaming Logbook'});
+ const logbookStat=name=>logbook.locator('dl > div').filter({has:page.getByText(name,{exact:true})}).locator('dd');
+ assert.equal(await logbookStat('Species discovered').innerText(),'100 / 100');
+ assert.equal(await logbookStat('Rat King crowns').innerText(),'98 / 100');
+ assert.equal(await logbook.locator('article').count(),10);
+ assert.equal(await logbook.locator('li').count(),100);
+ assert.equal(await logbook.locator('li.has-crown').count(),98);
+ assert.equal(await logbook.locator('li.is-discovered').count(),2);
+ await page.waitForFunction(()=>[...document.querySelectorAll('.gaming-logbook article img')].every(img=>img.complete&&img.naturalWidth>0));
+ for(const width of [390,1440]){
+  await page.setViewportSize({width,height:844});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  if(process.env.GAMING_LOGBOOK_SCREENSHOTS==='1')await page.screenshot({path:`../audit/gaming-logbook-${width}.png`});
+ }
  assert.deepEqual(errors,[]);
- console.log('Gaming bonuses: save loading, nine totals, search, popover dismissal, stable grid, navigation, desktop/mobile passed.');
+ console.log('Gaming: nine bonus totals, nugget projections, Logbook and crowns, navigation, desktop/mobile passed.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

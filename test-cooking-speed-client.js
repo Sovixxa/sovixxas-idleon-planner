@@ -3,10 +3,9 @@
 // Dependency values come from the worker breakdown: this checks composition and
 // worker/UI-facing rates, not independent correctness of every leaf subsystem.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=fs.readFileSync(process.env.IDLEON_CLIENT_PATH||'../audit/live-N-nov15-hotfix-check.js','utf8');
-const start=source.indexOf('"CookingSPEED"==d)return '),end=source.indexOf(';if("CookingFIRE"',start);
-assert(start>=0&&end>start,'Native cooking expression must be present');
-const expression=source.slice(start+'"CookingSPEED"==d)return '.length,end);
+const {handler}=require('./client-source-utils');
+const source=fs.readFileSync(process.env.IDLEON_CLIENT_PATH||'../audit/N-installed-nov15.js','utf8');
+const clientCooking=handler(source,'_customBlock_CookingR');
 const ctx={console:{log(){},warn(){},error(){}},structuredClone};ctx.self=ctx;ctx.window=ctx;vm.createContext(ctx);
 ctx.importScripts=(...files)=>files.forEach(file=>vm.runInContext(fs.readFileSync(file,'utf8'),ctx));
 let output;ctx.postMessage=value=>output=structuredClone(value);ctx.importScripts('cooking-worker.js');
@@ -15,9 +14,7 @@ ctx.onmessage({data:raw});assert(!output.error,output.error);
 const tables=read(raw.data.Cooking),near=(a,b)=>assert(Math.abs(a-b)<=1e-10*Math.max(1,Math.abs(b)),`${a} != ${b}`);
 // Do not merely feed a possibly wrong Prisma value back into the native speed
 // expression. Execute PrismaBonusMult itself across the old and new cap edges.
-const prismaStart=source.indexOf('"PrismaBonusMult"==d)return '),prismaEnd=source.indexOf(';if(',prismaStart);
-assert(prismaStart>=0&&prismaEnd>prismaStart);
-const prismaExpression=source.slice(prismaStart+'"PrismaBonusMult"==d)return '.length,prismaEnd);
+const prismaHandler=handler(source,'_customBlock_ArcaneType');
 const parsed=ctx.PrayerMath.parseData(structuredClone(raw.data),raw.charNames,raw.companion,raw.guildData,raw.serverVars||{},raw.accountCreateTime,raw.tournament);
 const account=parsed.account,arcade=account.arcade.shop.find(row=>row.effect.includes('Prisma_Bonuses'));
 const originalArcade=arcade.bonus;
@@ -26,7 +23,7 @@ const nonArcade=oldSources.filter(row=>row.name!=='Arcade').reduce((sum,row)=>su
 for(const target of [199,200,209.4,250,299,300,350]){
  arcade.bonus=target-nonArcade;
  const prisma=ctx.PrayerMath.getPrismaMulti(account),s=Object.fromEntries(prisma.breakdown.categories[0].sources.map(row=>[row.name,row.value]));
- const native=vm.runInNewContext(prismaExpression,{m:{_customBlock_ArcaneType:()=>s.Tesseract,_customBlock_SushiStuff:()=>s.Sushi,_customBlock_Thingies:key=>key==='HaveW6Trophy'?s.Trophy:s['Legend Talent'],_customBlock_GamingStatType:()=>s.Palette,_customBlock_FarmingStuffs:()=>s['Exotic Market'],_customBlock_Companions:()=>s.Companion/50},p:{_customBlock_ArcadeBonus:()=>s.Arcade,_customBlock_Labb:()=>s['Ethereal Sigils']/.2},q:{_customBlock_JellyOperation:()=>s['Jelly Operator']}});
+ const native=vm.runInNewContext('('+prismaHandler+')',{m:{_customBlock_ArcaneType:()=>s.Tesseract,_customBlock_SushiStuff:()=>s.Sushi,_customBlock_Thingies:key=>key==='HaveW6Trophy'?s.Trophy:s['Legend Talent'],_customBlock_GamingStatType:()=>s.Palette,_customBlock_FarmingStuffs:()=>s['Exotic Market'],_customBlock_Companions:()=>s.Companion/50},p:{_customBlock_ArcadeBonus:()=>s.Arcade,_customBlock_Labb:()=>s['Ethereal Sigils']/.2},q:{_customBlock_JellyOperation:()=>s['Jelly Operator']}})('PrismaBonusMult',0,0);
  near(prisma.value,native);
  near(prisma.value,Math.min(5,2+target/100));
  const diamond=account.alchemy.bubblesFlat.find(row=>row.bubbleName==='DIAMOND_CHEF');
@@ -38,6 +35,32 @@ for(const target of [199,200,209.4,250,299,300,350]){
 }
 arcade.bonus=originalArcade;
 console.log('Native Prisma cap and Diamond Chef: seven cases around 4x/5x and 74-meal exponent pass.');
+
+let fireChecks=0;
+for(const richelin of [0,3,tables.length]){
+ const gemShopPurchases=[...account.gemShopPurchases];gemShopPurchases[120]=richelin;
+ const kitchens=ctx.PrayerMath.parseKitchens(tables,read(raw.data.Atoms),parsed.characters,{...account,gemShopPurchases},{characterIndex:0});
+ let index=0;
+ for(let kitchenIndex=0;kitchenIndex<tables.length;kitchenIndex++){
+  const table=tables[kitchenIndex];if(table[0]<=0)continue;
+  const kitchen=kitchens[index++],sources=kitchen.fireSpeedBreakdown.categories[0].sources;
+  near(sources.reduce((product,row)=>product*row.value,1),kitchen.fireSpeed);
+  assert(!sources.some(row=>row.name==='Button'),'Button applies to meal speed only');
+  const values=Object.fromEntries(sources.map(row=>[row.name,row.value])),pct=name=>(values[name]-1)*100;
+  const attrs={DNSM:{h:{AlchBubbles:{h:{MealSpdz:values['Diamond Chef (Bubble)']}},AlchVials:{h:{RecCook:pct('Recipe Speed Vials')}}}},Cooking:tables,GemItemsPurchased:gemShopPurchases};
+  const native=vm.runInNewContext('('+clientCooking+')',{
+   a:{engine:{getGameAttribute:key=>attrs[key]}},c:{asNumber:Number},
+   m:{_customBlock_Summoning:()=>pct('Vote Bonus'),_customBlock_AtomCollider:()=>values['Void Plate Chef (Atom)'],_customBlock_GamingStatType:()=>pct('Superbit')},
+   k:{_customBlock_StampBonusOfTypeX:()=>pct('Recipe Speed Stamps')},
+   q:{_customBlock_MealBonus:stat=>stat==='Rcook'?pct('Recipe Speed Meals'):ctx.PrayerMath.getMealsBonusByEffectOrStat(account,null,'KitchenEff')},
+   x:{_customBlock_RunCodeOfTypeXforThingY:()=>pct('Troll Card (capped at 50)')/6}
+  });
+  near(native('CookingFIRE',kitchenIndex,0),kitchen.fireSpeed);
+  fireChecks++;
+ }
+}
+console.log(`Native CookingFIRE composition: ${fireChecks} kitchen comparisons and source reconciliation passed.`);
+
 let checks=0;
 for(const scenario of output.scenarios)for(const rate of scenario.values){
  const f=Object.fromEntries(rate.sources.map(s=>[s.name,s.value])),pct=name=>(f[name]-1)*100;
@@ -57,9 +80,9 @@ for(const scenario of output.scenarios)for(const rate of scenario.values){
  _customBlock_MainframeBonus:call({'114':0,'100':f['Amethyst Rhinestone']}),_customBlock_AchieveStatus:call({'225':0,'224':0})},
  q:{_customBlock_MealBonus:meals,_customBlock_MenagerieStuff:call({'BoostQTY|4|0':pct('Menagerie')})},
  x:{_customBlock_RunCodeOfTypeXforThingY:call({'CardLv|w6c1':pct('Card (Cooking Multi)')/5,'CardLv|Boss4A':pct('Troll Card + Achievements')/6})}};
- const native=vm.runInNewContext('(function(b){return '+expression+';})',env);
+ const native=vm.runInNewContext('('+clientCooking+')',env);
  let total=0,index=0;
- for(let kitchen=0;kitchen<tables.length;kitchen++)if(tables[kitchen][0]>0){const speed=native(kitchen);near(speed,rate.speeds[index++]);total+=speed;checks++;}
+ for(let kitchen=0;kitchen<tables.length;kitchen++)if(tables[kitchen][0]>0){const speed=native('CookingSPEED',kitchen,0);near(speed,rate.speeds[index++]);total+=speed;checks++;}
  near(total,rate.speed);
 }
 console.log(`Native CookingSPEED composition: ${checks} kitchen/character/preset comparisons, selected farming groups and combined optimizer rates pass.`);

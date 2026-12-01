@@ -24,6 +24,13 @@ for(const scenario of result.scenarios){
 // Independently vary contributors: Prisma's Jelly unlock and each cooking dependency must affect the result.
 const M=c.PrayerMath,parsed=M.parseData(structuredClone(raw.data),raw.charNames,raw.companion,raw.guildData,raw.serverVars||{},raw.accountCreateTime,raw.tournament);
 const account=parsed.account,read=v=>typeof v==='string'?JSON.parse(v):v;
+assert.equal(result.values[0].dailyKitchenUpgrades,M.getJewelBonus(account.lab.jewels,6));
+const pantry=structuredClone(raw.data),pantryMeals=read(pantry.Meals);
+pantryMeals[3][0]=0;pantryMeals[3][1]=17;pantryMeals[3][25]=19;pantry.Meals=pantryMeals;
+const {cooking:pantryCooking}=M.parseData(pantry,raw.charNames,raw.companion,raw.guildData,raw.serverVars||{},raw.accountCreateTime,raw.tournament).account;
+assert(!pantryCooking.spices.available.some(spice=>spice.rawName==='CookingSpice0'));
+assert.equal(pantryCooking.spices.available.find(spice=>spice.rawName==='CookingSpice1').amount,17);
+assert.equal(pantryCooking.spices.available.find(spice=>spice.rawName==='CookingSpice25').name,'Murky Trenches');
 const baseline=M.parseKitchens(read(raw.data.Cooking),read(raw.data.Atoms),parsed.characters,account,{characterIndex:1})[0].mealSpeed;
 const without=(change)=>{const copy=JSON.parse(JSON.stringify(account));change(copy);return M.parseKitchens(read(raw.data.Cooking),read(raw.data.Atoms),parsed.characters,copy,{characterIndex:1})[0].mealSpeed;};
 assert(without(a=>a.summoning.winnerBonuses.find(x=>x.bonus==='<x Cooking SPD').value=0)<baseline);

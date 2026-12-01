@@ -38,7 +38,11 @@ let statues=S.statues(data,{charNames:['First','Second']});assert.equal(statues.
 assert.equal(statues.boostStatus['Onyx statues'].state,'owned');assert.equal(statues.boostStatus['Zenith statue tier'].state,'unknown');
 statues=S.statues(data,{charNames:['First','Second']},c.REMAINING_CATALOG,1);assert.equal(statues.rows[0].bonus,24);assert.equal(statues.characterName,'Second');
 assert.equal(S.statues({}).rows[0].level,null);assert.equal(S.statues({StatueLevels_0:'bad json'}).available,false);
-S.render(host,'statues',data,{charNames:['First','Second']});assert(host.innerHTML.includes('Base contribution: +6'));assert(host.innerHTML.includes('not final character bonuses'));assert(host.innerHTML.includes('Saved level unknown'));assert(host.innerHTML.includes('statueCharacter'));
+S.render(host,'statues',data,{charNames:['First','Second']});
+assert.match(host.innerHTML, /class="statues-value"><strong>\+24<\/strong>/);
+assert.match(host.innerHTML, /Base bonuses · Calculation details/);
+assert.match(host.innerHTML, /Highest saved level per statue × base rate/);
+assert.match(host.innerHTML, /Level unknown/);
 S.render(host,'statues',{});assert(!host.innerHTML.includes('has not been reached'));assert(!host.innerHTML.includes('Lv 0'));
 function pet(rows,borrowed=''){const options=[];options[606]=borrowed;return{companion:{l:rows},data:{OptLacc:options}};}
 assert.equal(A.companion({}).multiplier,null);

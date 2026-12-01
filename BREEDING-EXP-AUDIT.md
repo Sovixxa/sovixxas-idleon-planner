@@ -38,3 +38,9 @@ Egg capacity export correction: read World 3 merit purchases from `TaskZZ2[3][2]
 Egg-use estimate audit: estimates are opportunities divided by hatches, conditional on supplying each opportunity with one consumed egg item and hatching between opportunities. They are not stack-use predictions or time-to-next-hatch estimates from the saved tray. The UI now states these assumptions beside the number and suppresses estimates below 100 hatches. Independent checks cover the no-refund Normal case, the geometric Shattershell refund expectation, guaranteed Copper upgrades, and EXP-multiplier independence.
 
 Additional probability audit: 352 comparisons execute the live and catch-up chance expressions extracted directly from the installed client, covering all 11 egg tiers, four Rarity of the Egg levels, achievement on/off, and Purebred Eggs on/off. Both processing paths match.
+
+## Pet power by egg tier
+
+The optimizer uses the account parser's `eggsPowerRange` from the existing Breeding worker. The highest saved Breeding level and the account-wide Curviture of the Paw bonus feed the native `PetQTYonBreed` expression. The game clamps that talent multiplier to 1–2.1 and uses each egg tier both in the base multiplier and in the random roll bound. The table rounds both endpoints to whole numbers and reports potential power even when an EXP policy is locked or undersampled. The shiny hatch branch assigns 1 power separately.
+
+`test-breeding-audit.js` checks both endpoints for all eleven tiers against the native handler across different Breeding levels, talent owners, active-character talent levels and the talent cap. `test-breeding-exp-browser.js` checks real-save range import, missing-save behavior, range persistence after optimizing and visibility on mobile.

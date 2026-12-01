@@ -27,7 +27,11 @@ function build(p,save,id,M=root.PrayerMath,metric='damage'){
   }
  }
  for(const [i,s] of (a.upgradeVault?.upgrades||[]).entries())if(s.unlocked)add(['UpgVault',i],Math.min(s.maxLevel,s.level+Math.max(1,Math.ceil(s.level*.1))),s.name,'Upgrade Vault','upgradeVault','Buy these levels with coins. Recheck increasing prices; other purchases share the same balance.');
- for(const [i,s] of (a.arcade?.shop||[]).entries())if(s.active)add(['ArcadeUpg',i],Math.min(101,s.level+1),'Arcade: '+s.effect,'Arcade','arcade','Buy one level in the active rotation. Level 101 needs Royal Balls; earlier levels use Gold Balls. Weekly bonuses retain the saved selection.');
+ for(const [i,s] of (a.arcade?.shop||[]).entries()){
+  if(!s.active)continue;
+  const purchase=root.StatTodoModel.arcadePurchase(Number(s.level));
+  if(purchase)add(['ArcadeUpg',i],purchase.level,'Arcade: '+s.effect,'Arcade','arcade',`Buy Lv ${purchase.level} in the active rotation using ${purchase.payment}. Weekly bonuses use the saved selection.`);
+ }
  for(const b of Object.values(a.alchemy?.bubbles||{}).flat()){
   const key=b.rawName?.replace(/^aUpgrades/,''),m=root.StatTodoModel.bubbleMilestone(b);
   if(b.level>0&&/^[OGPY]\d+$/.test(key)&&!m?.maintenance)add(['CauldronInfo','OGPY'.indexOf(key[0]),Number(key.slice(1))],m?.target,b.bubbleName,'Alchemy bubbles','alchemy','Reach this practical base-effect milestone using materials/liquids or automatic levels. Existing active bubbles and Prisma assignments stay fixed; class and shared amplification are recalculated.');

@@ -953,7 +953,9 @@ export const getWorld4Alerts = (account, fields, options) => {
       }
     }
     if (eggs?.checked) {
-      const eggsAvailable = account?.breeding?.eggs.slice(0, 15).every((eggLv) => eggLv > 0);
+      const capacity = account?.breeding?.eggCapacity;
+      const eggs = account?.breeding?.eggs;
+      const eggsAvailable = capacity > 0 && eggs?.length >= capacity && eggs.slice(0, capacity).every((eggLv) => eggLv > 0);
       if (eggsAvailable) {
         breeding.eggs = eggsAvailable
       }
@@ -1032,7 +1034,7 @@ export const getWorld4Alerts = (account, fields, options) => {
       ...rotationItem,
       claimed: rotationItem?.index === account?.lab?.currentRotation?.[ind],
       requirementsMet: rotationItem?.requirements?.reduce((res, item) => {
-        return res && (getRequirementAmount(item?.name, item?.rawName, account) > item?.amount)
+        return res && (getRequirementAmount(item?.name, item?.rawName, account) >= item?.amount)
       }, true)
     }));
     const chips = labRotation.slice(0, 2);

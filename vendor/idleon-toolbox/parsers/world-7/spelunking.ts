@@ -1036,10 +1036,8 @@ export const getStaminaRegenRate = (account: any) => {
   }
 }
 
-// game: "SpelunkingEfficiency" (customBlock_Spelunk). Brand new to the site this patch - no
-// pre-existing formula to amend, so this is a fresh implementation of the game's full formula
-// (per-character, like getMiningEff/getAllEff - AllEfficiencies and the RG talent both read off
-// whichever character is passed in).
+// game: "SpelunkingEfficiency" (customBlock_Spelunk). AllEfficiencies comes from the selected
+// character and Pit O' Pages uses the highest account talent evaluated for that character.
 export const getSpelunkingEfficiency = (character: any, characters: any, account: any) => {
   const chapterBonus00 = getChapterBonus(account, 0, 0);
   const chapterBonus10 = getChapterBonus(account, 1, 0);
@@ -1053,8 +1051,7 @@ export const getSpelunkingEfficiency = (character: any, characters: any, account
   const riftBonus = isMasteryBonusUnlocked(account?.rift, account?.totalSkillsLevels?.spelunking?.rank, 1);
   const shopUpg56 = getSpelunkingBonus(account, 56);
   const chapterBonus01 = getChapterBonus(account, 0, 1);
-  // GetTalentNumber(1, 237) - Royal Guardian PIT_O'_PAGES, current character's own x-bonus.
-  const talentBonus = getTalentBonus(character?.flatTalents, "PIT_O'_PAGES", false);
+  const talentBonus = getHighestTalentAcrossCharacters(characters, "PIT_O'_PAGES", character);
   const stampBonus = getStampsBonusByStat(account, 'spelunkeff', character);
   // CardBonusREAL(98) - traced in the game code: it resolves through CustomMaps.IDforCardBonus to an
   // effect string and aggregates by effect exactly like getCardBonusByEffect does. Exact, not an

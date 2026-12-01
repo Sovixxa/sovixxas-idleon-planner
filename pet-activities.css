@@ -1,0 +1,20 @@
+.pet-activities h3 { margin: 16px 0 8px; }
+.pet-activity-facts, .pet-activity-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,145px),1fr)); gap: 8px; margin: 0; }
+.pet-activity-facts > div, .pet-activity-card, .pet-standings li { border: 1px solid #6a4d82; border-radius: 8px; background: #2b1d39; color: #eee3f5; padding: 9px 11px; overflow-wrap: anywhere; }
+.pet-activity-facts dt, .pet-activity-card small, .pet-activity-card span, .pet-activities p { font-size: .8rem; color: #d1b8e0; }
+.pet-activity-facts dd { margin: 3px 0 0; color: #f4e5ff; font-weight: 700; }
+.pet-activity-grid article { min-width: 0; }
+.pet-activities button.pet-activity-card, .pet-activity-card { display: grid; gap: 5px; align-content: start; width: 100%; height: 100%; text-align: left; }
+.pet-activities button.pet-activity-card:hover, .pet-activities button.pet-activity-card:focus-visible { background: #412953; border-color: #c79bef; }
+.pet-activity-card img { object-fit: contain; image-rendering: pixelated; }
+.pet-standings { display: grid; gap: 6px; padding-left: 24px; }
+.pet-standings li strong { margin-left: 9px; }
+.pet-activity-popover { position: fixed; inset: auto 16px 16px auto; margin: 0; width: min(380px,calc(100vw - 32px)); max-height: min(66dvh,calc(100dvh - 32px)); padding: 12px; border: 1px solid #ab7bd0; border-radius: 9px; background: #20152b; color: #f4e5ff; box-shadow: 0 12px 40px #000b; overflow: auto; overflow-wrap: anywhere; }
+.pet-activity-popover::backdrop { background: transparent; }
+.pet-activity-popover header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pet-activity-popover header h3 { margin: 0; }
+.pet-activity-popover details { margin-top: 8px; }
+.pet-activity-popover summary { padding: 6px 8px; border: 1px solid #6a4d82; border-radius: 7px; background: #2b1d39; cursor: pointer; }
+.pet-activity-popover button { flex: 0 0 auto; width: 34px; height: 34px; padding: 0; border: 1px solid #80579c; border-radius: 7px; background: #352344; color: #f4e5ff; font-size: 1.2rem; }
+.pet-activity-popover button:hover { background: #503362; }
+@media (max-width: 520px) { .pet-activity-popover { right: 10px; bottom: 10px; width: min(380px,calc(100vw - 20px)); } }

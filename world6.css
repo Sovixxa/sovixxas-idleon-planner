@@ -72,3 +72,7 @@
 .farm-exotic-popup::backdrop{background:transparent}.farm-exotic-popup>h3{margin:0 36px 12px 0;font-size:17px;color:#eee5f7}.farm-exotic-close{float:right;width:28px;height:28px;padding:0;border:1px solid #795497;border-radius:6px;background:#352344;color:#eee5f7;font:20px/1 Arial;cursor:pointer}.farm-exotic-close:hover{background:#49305c}
 .farm-exotic-popup .exotic-detail h4,.farm-exotic-popup .exotic-current-buff{color:#e2c5f6}.farm-exotic-popup .exotic-crop-detail,.farm-exotic-popup .exotic-cap-milestones>div{background:#30203e;border-color:#795497}.farm-exotic-popup .exotic-cap-milestones span,.farm-exotic-popup .exotic-cap-milestones p,.farm-exotic-popup .exotic-note{color:#d0b9df}.farm-exotic-popup progress{accent-color:#b88bdd}
 @media(max-width:600px){.farm-exotic-popup{right:12px;bottom:12px;max-width:calc(100vw - 24px);max-height:min(65dvh,calc(100dvh - 24px))}}
+.twin-rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:7px 0 0}
+.twin-rates div{padding:4px 6px;border:1px solid #624775;border-radius:5px;background:#292036;overflow-wrap:anywhere}
+.twin-rates dt{color:#d7b9e6;font-size:.72rem}
+.twin-rates dd{margin:0;color:#f0e6f5;font-weight:650;font-size:.83rem;font-variant-numeric:tabular-nums}

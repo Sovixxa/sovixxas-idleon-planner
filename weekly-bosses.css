@@ -1,0 +1,26 @@
+.weekly-bosses h3 { margin: 0 0 8px; }
+.weekly-bosses p, .wb-popup p { margin: 5px 0; color: #cdb9dc; font-size: .84rem; }
+.weekly-bosses > section { margin-top: 17px; }
+.wb-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; margin: 12px 0; gap: 10px; }
+.wb-heading label { display: grid; gap: 5px; font-size: .76rem; color: #d4bbdf; }
+.wb-heading select { max-width: 100%; padding: 7px 9px; border: 1px solid #79549b; border-radius: 7px; background: #2d2040; color: #eee5f7; font: inherit; color-scheme: dark; }
+.wb-facts, .wb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 135px), 1fr)); gap: 7px; margin: 0; }
+.wb-facts > div { padding: 7px 9px; background: #2c1d3b; border: 1px solid #624775; border-radius: 7px; overflow-wrap: anywhere; }
+.wb-facts dt { color: #cfb4df; font-size: .74rem; }
+.wb-facts dd { margin: 3px 0 0; font-size: .85rem; font-weight: 750; color: #f2ddff; }
+.wb-turn { min-width: 0; }
+.weekly-bosses button.wb-tile { display: grid; gap: 4px; padding: 8px 9px; text-align: left; width: 100%; height: 100%; min-height: 62px; border: 1px solid #674881; border-radius: 7px; background: #281b37; color: #eee5f7; font: inherit; overflow-wrap: anywhere; }
+.weekly-bosses button.wb-tile:hover, .weekly-bosses button.wb-active { border-color: #b88bdf; background: #3a2550; }
+.wb-tile strong { font-size: .83rem; }
+.wb-tile small, .wb-tile span { font-size: .72rem; color: #cdb1e0; }
+.wb-popup { position: fixed; inset: auto 16px 16px auto; margin: 0; width: min(390px, calc(100vw - 32px)); max-height: min(65dvh, calc(100dvh - 32px)); padding: 13px; overflow: auto; border: 1px solid #a67bd0; border-radius: 9px; background: #20152b; color: #eee5f7; box-shadow: 0 12px 40px #000b; scrollbar-color: #795497 #20152b; overflow-wrap: anywhere; }
+.wb-popup::backdrop { background: transparent; }
+.wb-popup header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; }
+.wb-popup header h3 { margin: 0; }
+.wb-popup h4 { margin: 9px 0 5px; }
+.wb-popup ul { margin: 0; padding: 0; list-style: none; }
+.wb-popup li { display: grid; gap: 3px; padding: 6px 0; font-size: .8rem; border-bottom: 1px solid #573b6c; }
+.wb-popup button.wb-close { flex: 0 0 auto; width: 34px; height: 34px; padding: 0; background: #352344; color: #eee5f7; border: 1px solid #79549b; border-radius: 7px; font-size: 1.2rem; }
+.wb-popup button.wb-close:hover { background: #4c2d63; }
+.wb-close:focus-visible, .wb-tile:focus-visible, .wb-heading select:focus-visible { outline: 2px solid #e1b9ff; outline-offset: 2px; }
+@media (max-width: 520px) { .wb-popup { right: 10px; bottom: 10px; width: min(390px, calc(100vw - 20px)); } }

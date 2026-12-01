@@ -1,5 +1,5 @@
 'use strict';
-importScripts('dashboard-math.js','dashboard-timers.js','dashboard-model.js');
+importScripts('save-clock.js','dashboard-math.js','dashboard-timers.js','dashboard-model.js');
 self.onmessage=event=>{
  const {id,raw,config,materials,observedAt}=event.data;
  try{const result=self.DashboardModel.calculate(raw,config,self.DashboardMath,materials,observedAt);self.postMessage({id,result});}

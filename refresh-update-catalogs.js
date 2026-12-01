@@ -11,7 +11,7 @@ for(const file of fs.readdirSync(__dirname).filter(f=>f.endsWith('-data.js')&&!/
   if(!/CATALOG$/.test(key)||Array.isArray(data)||!data)continue;
   let changed=false;
   for(const name of Object.keys(data))if(values.has(name)&&JSON.stringify(data[name])!==JSON.stringify(values.get(name))){data[name]=values.get(name);changed=true;}
-  if(key==='LAB_CATALOG'){data.LabMainBonusDESC=values.get('LabMainBonusDESC');changed=true;}
+  if(key==='LAB_CATALOG'){data.LabMainBonusDESC=values.get('LabMainBonusDESC');data.jadeMainframe=values.get('NinjaInfo').slice(25,29);changed=true;}
   if(changed)write(file,key,data);
  }
 }

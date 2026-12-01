@@ -34,7 +34,9 @@ function accountProgress(p){
   const ts=cs.flatMap(c=>(c.flatTalents||[]).filter(t=>t.name===key).map(t=>({c,t})));if(ts.length)put(name,ts.map(({c,t})=>`${c.name}: ${t.level} effective; ${t.baseLevel}/${t.maxLevel} base`).join(' · '),null,'Saved base caps: '+ts.map(({c,t})=>`${c.name} ${t.maxLevel}`).join(' · '),ts.map(({c,t})=>{const step=t.funcX==='decay'?next(key==='LEFT_HAND_OF_LEARNING'?t.maxLevel:t.level,[100,300,900]):null;return step?`${c.name}: curve milestone Lv ${step}`:`${c.name}: further talent levels still improve the bonus`;}).join(' · '));
  }
  for(const [name,match] of [['Cooking EXP cards',c=>c.rawName==='mini4a'],['Passive Skill EXP cards',c=>/Skill_EXP_\(Passive\)/.test(c.effect)],['Chaotic Efaunt card',c=>c.cardIndex==='Z7']]){
-  const cards=Object.values(a.cards||{}).filter(match);const base=cards.reduce((s,c)=>s+7*c.bonus,0)/100;put(name,cards.map(c=>`${c.displayName.replaceAll('_',' ')}: ${c.amount>0?c.stars+' stars':'not owned'}`).join(' · '),name==='Chaotic Efaunt card'?null:base,`6 stars each → +${fmt(base*100)}% ${name==='Chaotic Efaunt card'?'before equipped-card amplification':''}`,cards.some(c=>!c.amount||c.stars<6)?'Collect the missing card or raise the next star tier.':'All source cards at 6 stars.');
+  const cards=Object.values(a.cards||{}).filter(match),base=cards.reduce((s,c)=>s+7*c.bonus,0)/100;
+  const passive=name==='Passive Skill EXP cards';
+  put(name,cards.map(c=>`${c.displayName.replaceAll('_',' ')}: ${c.amount>0?c.stars+' stars':'not owned'}`).join(' · '),passive?base:null,`6 stars each → +${fmt(base*100)}%${passive?'':' before equipped-card amplification'}`,cards.some(c=>!c.amount||c.stars<6)?'Collect the missing card or raise the next star tier.':'All source cards at 6 stars.');
  }
  const arcade=a.arcade?.shop?.find(x=>x.effect.includes('Skill_EXP_gain'));if(arcade){const tier=arcade.level===102?6:arcade.level===101?2:1,base=PrayerMath.growth(arcade.func,arcade.level,arcade.x1,arcade.x2,false),boost=base?arcade.bonus/base/tier:1;put('Arcade Skill EXP',`Lv ${arcade.level}`,PrayerMath.growth(arcade.func,102,arcade.x1,arcade.x2,false)*6*boost/100,`Gold Lv 102; current arcade companion effect`,arcade.level<100?'Next tier: Lv 100.':arcade.level<101?'Next tier: silver Lv 101 (2×).':arcade.level<102?'Next tier: gold Lv 102 (6×).':'At gold cap.');}
  const pets=(a.breeding?.pets||[]).flat().filter(x=>x.rawPassive?.includes('Skill_EXP'));if(pets.length)put('Shiny pets',pets.map(x=>`${x.monsterName.replaceAll('_',' ')} Lv ${x.shinyLevel}/${x.maxShinyLevel}`).join(' · '),pets.reduce((s,x)=>s+x.baseValue*x.maxShinyLevel,0)/100,'Current saved shiny level caps','Raise non-maxed Skill EXP pets; cap upgrades allow additional levels.');
@@ -50,13 +52,29 @@ function accountProgress(p){
  for(const [name,threshold] of [['400-level Skill Mastery',400],['All Skill Mastery',1000]]){const skills=Object.entries(a.totalSkillsLevels||{}).filter(([,x])=>x.index>=0&&x.index<18);const remaining=skills.filter(([,x])=>x.level<threshold);put(name,`${skills.length-remaining.length}/${skills.length} listed skills reach ${threshold}`,null,`Each eligible skill at ${fmt(threshold)} account levels`,remaining.length?remaining.map(([k,x])=>`${k}: ${fmt(threshold-x.level)} levels left`).join(' · '):'All listed skills meet the threshold.');}
  return out;
 }
+
+function cookingCharacter(character, parsed) {
+ const mapIndex=150; // Cooking takes place in the World 4 town scene.
+ const setup={...character,afkType:'COOKING',mapIndex,currentMap:PrayerMath.mapNames[mapIndex],targetMonster:'Cooking'};
+ const roster=parsed.characters.map(member=>member===character?setup:member);
+ const playerInfo=PrayerMath.getMaxDamage(setup,roster,parsed.account);
+ const exp=PrayerMath.getSkillExpMulti('cooking',setup,roster,parsed.account,playerInfo);
+ const level=character.skillsInfo?.cooking?.level;
+ const afk=level>0?PrayerMath.getAfkGain(setup,roster,parsed.account).afkGains:null;
+ const available=Number.isFinite(afk)&&Number.isFinite(exp.value)&&Number.isFinite(exp.cookingEff)&&Number.isFinite(exp.cookingProwess);
+ const expPerHour=available?PrayerMath.monsters.Cooking.ExpGiven*afk*exp.value:null;
+ const ladlesPerDay=available?PrayerMath.getBaseCookingLadlesPerDay(exp.cookingEff,exp.cookingProwess)*afk:null;
+ const doubleLadles=available?PrayerMath.getPostOfficeBonus(character.postOffice,'Chefs_Essentials',2):null;
+ return {id:character.playerId,name:character.name,level,...exp,afk:available?afk:null,expPerHour,ladlesPerDay,doubleLadles};
+}
+
 self.onmessage=e=>{
  try{
   const raw=structuredClone(e.data||{}),data=typeof raw.data==='string'?JSON.parse(raw.data):(raw.data||raw);
   if(!Object.keys(data).some(k=>/^Lv0_\d+$/.test(k))){self.postMessage({missing:true});return;}
   data.OptLacc??=data.OptionsListAccount;
   const p=PrayerMath.parseData(data,raw.charNames,raw.companion,raw.guildData,raw.serverVars||{},raw.accountCreateTime,raw.tournament);
-  const characters=p.characters.map(c=>({id:c.playerId,name:c.name,level:c.skillsInfo?.cooking?.level,...PrayerMath.getSkillExpMulti('cooking',c,p.characters,p.account,PrayerMath.getMaxDamage(c,p.characters,p.account))}));
+  const characters=p.characters.map(character=>cookingCharacter(character,p));
   self.postMessage({characters,progress:accountProgress(p)});
  }catch(error){self.postMessage({error:error.message});}
 };

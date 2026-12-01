@@ -62,14 +62,9 @@
 .afk-food-choice{min-width:0}.afk-food-plan .afk-food-stack{display:flex;font-size:.75rem;margin:4px 0 10px}.afk-food-stack input{max-width:130px;padding:6px}
 
 .afk-details-button{align-self:flex-start;padding:5px 10px;font-size:.8rem}
-.afk-details-popup{box-sizing:border-box;width:340px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto;position:fixed;inset:auto 20px 20px auto;margin:0;padding:16px;border:1px solid var(--border,#42516a);border-radius:12px;background:var(--panel,#172131);color:var(--text,#e8e3ef);box-shadow:0 12px 40px #0008}
-.afk-details-popup::backdrop{background:transparent}
-.afk-popup-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
-.afk-popup-head button{padding:3px 9px;font-size:1.25rem;border:1px solid var(--border,#42516a);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+.afk-popup-head{margin-bottom:12px}
 .afk-details-popup .afk-detail-fields{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:12px}
 .afk-details-popup [data-afk-source]{font-size:.8rem;line-height:1.4;margin:12px 0;overflow-wrap:anywhere}
 .afk-basic-stats{margin:0;font-size:.85rem}.afk-basic-stats>div{display:flex;justify-content:space-between;gap:12px;margin:6px 0}.afk-basic-stats dd{margin:0;font-weight:600}
-
-@media(max-width:600px){.afk-details-popup{right:12px;bottom:12px}}
 
 .afk-food-heading{display:flex;justify-content:space-between;gap:12px}.afk-food-plan .afk-food-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px 16px}.afk-food-plan .afk-food-hint{margin:6px 0 10px}

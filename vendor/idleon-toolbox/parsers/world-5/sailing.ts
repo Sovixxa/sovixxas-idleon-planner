@@ -358,6 +358,25 @@ const getCaptainsAndBoats = (sailingRaw: any, captainsRaw: any, boatsRaw: any, a
   }
 }
 
+export const getSailingVoyages = (data: any, account: any, characters: any[]) => {
+  const sailing = tryToParse(data.Sailing), boats = tryToParse(data.Boats), captains = tryToParse(data.Captains);
+  if (!Array.isArray(sailing) || !Array.isArray(boats) || !Array.isArray(captains) || !characters.length) return null;
+  const artifacts = getArtifacts(data, characters, account);
+  const { boats: voyages, minimumTravelTime } = getCaptainsAndBoats(sailing, captains, boats, account, characters, characters, artifacts, getLootPile(sailing[1]));
+  return { minimumTravelTime, boats: voyages.map(boat => ({
+    id: boat.boatIndex,
+    island: boat.island?.name ?? null,
+    captain: boat.captainMappedIndex ?? null,
+    speed: boat.speed?.value,
+    rawSpeed: boat.speed?.raw,
+    loot: boat.loot?.value,
+    timeLeft: boat.timeLeft,
+    maxTime: boat.maxTime,
+    distance: boat.island?.distance,
+    traveled: boat.distanceTraveled
+  })) };
+};
+
 const getDaveyJonesBonus = (account: any, lootLevel = 0, speedLevel = 0) => {
   const baseDJ = 1 + (50 * (account?.gemShopPurchases?.[8] ?? 0) + getLegendTalentBonus(account, 11)) / 100;
   const researchF7 = getResearchGridBonus(account, 105, 1);
@@ -366,7 +385,7 @@ const getDaveyJonesBonus = (account: any, lootLevel = 0, speedLevel = 0) => {
 }
 
 const getBoat = (boat: any, boatIndex: any, lootPile: any, captains: any, artifactsList: any, characters: any, account: any, baseSpeed: any, minimumTravelTime = 120) => {
-  const [captainIndex, islandIndex, , lootLevel, distanceTraveled, speedLevel] = boat;
+  const [captainIndex, islandIndex, activity, lootLevel, distanceTraveled, speedLevel] = boat;
   const captain = captains?.[captainIndex];
   const island = islands?.[islandIndex];
   const boatObj: any = {
@@ -386,10 +405,10 @@ const getBoat = (boat: any, boatIndex: any, lootPile: any, captains: any, artifa
   boatObj.resources = getBoatResources(boatObj, lootPile, account);
   boatObj.breakpointResources = getBoatBreakdownResources(boatObj, lootPile, account);
   boatObj.loot = getBoatLootValue(characters, account, artifactsList, boatObj, captain, daveyJones);
-  const frame = getBoatFrame(lootLevel + speedLevel, account);
-  boatObj.speed = getBoatSpeedValue(captain, island, speedLevel, baseSpeed * daveyJones, minimumTravelTime, frame)
-  boatObj.maxTime = island ? (island.distance / boatObj.speed?.value) * 3600 * 1000 : undefined;
-  boatObj.timeLeft = island ? ((island.distance - distanceTraveled) / boatObj.speed?.value) * 3600 * 1000 : undefined;
+  boatObj.speed = getBoatSpeedValue(captain, Number(activity) === 0 ? island : null, speedLevel, baseSpeed * daveyJones, minimumTravelTime);
+  const travelSpeed = Math.max(1, boatObj.speed.value);
+  boatObj.maxTime = island ? (island.distance / travelSpeed) * 3600 * 1000 : undefined;
+  boatObj.timeLeft = island ? (Math.max(0, island.distance - distanceTraveled) / travelSpeed) * 3600 * 1000 : undefined;
   return boatObj
 }
 
@@ -409,6 +428,9 @@ const getBaseSpeed = (account: any, characters: any, artifactsList: any) => {
   const statueBonus = getStatueBonus(account, 24)
   const voteBonus = getVoteBonus(account, 24);
   const msaBonus = account?.msaTotalizer?.sailing?.value ?? 0;
+  const signBonus = getStarSignBonus(characters?.[0], account, 'Sailing_SPD', false, true);
+  const vaultBonus = getUpgradeVaultBonus(account?.upgradeVault?.upgrades, 62);
+  const secondPool = bagurGodBonus + artifactBonus + stampBonus + statueBonus + mealBonus + vialBonus + 17 * skillMasteryBonus + msaBonus + signBonus + vaultBonus;
   // DaveyJones is now per-boat - applied separately in getBoat
   return (1 + (divinityMinorBonus
     + (cardBonus
@@ -416,14 +438,7 @@ const getBaseSpeed = (account: any, characters: any, artifactsList: any) => {
     * (1 + goharutGodBonus / 100)
     * (1 + purrmepGodBonus / 100)
     * (1 + voteBonus / 100)
-    * (1 + (bagurGodBonus
-      + (artifactBonus
-        + (stampBonus
-          + (statueBonus
-            + (mealBonus
-              + (vialBonus
-                + (17 * skillMasteryBonus
-                  + (msaBonus)))))))) / 125);
+    * (1 + secondPool / 125);
 }
 
 const getCaptain = (captain: any, index: any, isShop: any) => {
@@ -503,7 +518,7 @@ const getFinalBoatSpeed = ({ speedLevel, captainSpeedBonus, baseSpeed }: any) =>
   return (10 + (5 + Math.pow(Math.floor(speedLevel / 7), 2)) * speedLevel) * (1 + captainSpeedBonus / 100) * baseSpeed;
 }
 
-const getBoatSpeedValue = (captain: any, island: any, speedLevel: any, baseSpeed: any, minimumTravelTime: any, frame = 0) => {
+const getBoatSpeedValue = (captain: any, island: any, speedLevel: any, baseSpeed: any, minimumTravelTime: any) => {
   let captainSpeedBonus = 0;
   if (captain?.firstBonusDescription?.includes('Boat_Speed')) {
     captainSpeedBonus += captain?.firstBonus;
@@ -511,10 +526,9 @@ const getBoatSpeedValue = (captain: any, island: any, speedLevel: any, baseSpeed
   if (captain?.secondBonusDescription?.includes('Boat_Speed')) {
     captainSpeedBonus += captain?.secondBonus;
   }
-  const effectiveSpeedLevel = frame === 6 ? speedLevel + 1 : speedLevel;
   const nextBreakpoint = speedLevel + (7 - (speedLevel % 7));
-  const boatSpeed = getFinalBoatSpeed({ speedLevel: effectiveSpeedLevel, captainSpeedBonus, baseSpeed });
-  const nextLevelBoatSpeed = getFinalBoatSpeed({ speedLevel: effectiveSpeedLevel + 1, captainSpeedBonus, baseSpeed });
+  const boatSpeed = getFinalBoatSpeed({ speedLevel, captainSpeedBonus, baseSpeed });
+  const nextLevelBoatSpeed = getFinalBoatSpeed({ speedLevel: speedLevel + 1, captainSpeedBonus, baseSpeed });
   let nextBreakpointValue;
   if (nextBreakpoint !== speedLevel + 1) {
     nextBreakpointValue = getFinalBoatSpeed({ speedLevel: nextBreakpoint, captainSpeedBonus, baseSpeed });
@@ -553,11 +567,10 @@ const getBoatLootValue = (characters: any, account: any, artifactsList: any, boa
   const unendingLootSearch = getHighestTalentAcrossCharacters(characters, 'UNENDING_LOOT_SEARCH', getBestActiveCharacter(characters));
   const talentBonus = unendingLootSearch;
   const nextBreakpoint = boat?.lootLevel + (8 - (boat?.lootLevel % 8));
-  const frame = getBoatFrame(boat?.lootLevel + boat?.speedLevel, account);
   const effectiveLootLevel = boat?.lootLevel;
   const nextLevelMath = 2 + Math.pow(Math.floor(((effectiveLootLevel) + 1) / 8), 2)
   const currentLevelMath = 2 + Math.pow(Math.floor((effectiveLootLevel) / 8), 2);
-  const breakpointLevelMath = 2 + Math.pow(Math.floor((nextBreakpoint + (frame === 6 ? 1 : 0)) / 8), 2);
+  const breakpointLevelMath = 2 + Math.pow(Math.floor(nextBreakpoint / 8), 2);
   const lootPileSigil = getSigilBonus(account?.alchemy?.p2w?.sigils, 'LOOT_PILE');
   const firstCaptainBonus = getCaptainBonus(1, captain, captain?.firstBonusIndex, captain?.firstBonusValue);
   const secondCaptainBonus = getCaptainBonus(1, captain, captain?.secondBonusIndex, captain?.secondBonusValue);

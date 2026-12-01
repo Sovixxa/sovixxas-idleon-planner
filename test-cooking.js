@@ -8,6 +8,7 @@ assert.deepEqual(levels,[0,1,2,2,30],'Forecast must not mutate the export');
 assert.deepEqual(C.forecast([29,29],30,3,4),[{day:1,id:1,before:29,after:30},{day:2,id:0,before:29,after:30}]);
 assert.deepEqual(C.forecast([0,1,30],30,1),[]);
 assert.deepEqual(C.forecast([2],30,0),[]);
+assert.deepEqual(C.forecast([150,149,165],180,3),[{day:1,id:1,before:149,after:150}]);
 assert.equal(C.cost(0),10);
 assert.equal(C.cost(10,1,1),C.cost(10)/5);
 assert.equal(C.cost(10,1,1.6),C.cost(10)/8);
@@ -22,6 +23,8 @@ const ach=Array(234).fill(0);ach[233]=-1;const options=Array(607).fill(0);option
 const data={Meals:[[107,107,108],[],[0,0,0]],Ninja:ninja,Sailing:sailing,Spelunk:spelunk,Grimoire:grim,BundlesReceived:{bun_s:1},AchieveReg:ach,OptionsListAccount:options,Dream:dream,WeeklyBoss:{d_33:-1}};
 const m=C.decode(data,{companion:{l:['162,0,0,0,1']}});
 assert.equal(m.cap,160);assert.equal(m.capKnown,true);assert.equal(m.gain,3);assert.equal(m.companion,1.6);assert.equal(m.discount,.58**2/1.1);
+const tierSeven=structuredClone(data);tierSeven.Sailing[3][17]=7;tierSeven.Menagerie=[[],[],Array(21).fill(0)];tierSeven.Menagerie[2][20]=1;
+assert.equal(C.decode(tierSeven).cap,180);
 const serialized=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,JSON.stringify(v)]));
 assert.equal(C.decode(serialized).gain,3);assert.equal(C.decode(serialized).cap,160);
 assert.equal(C.decode({...data,OptionsListAccount:undefined,OptLacc:JSON.stringify(options)}).discount,m.discount);

@@ -1,6 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const T=require('./true-dr'),M=require('./true-dr-math');
+assert.equal(T.odds(0),'0%');
+assert.equal(T.odds(null),'Unavailable');
 const rows=T.rowsFrom(require('./vendor/idleon-toolbox/data/website-data/monsterDrops.json'),require('./vendor/idleon-toolbox/data/website-data/monsters.json'),require('./vendor/idleon-toolbox/data/website-data/shared-data.json').mapEnemiesArray);
 const golden=rows.filter(r=>r.source==='Crystal0'&&r.icon==='FoodG4');assert.equal(golden.length,1);assert.equal(golden[0].routes.length,5);
 const context={crystalRolls:1,rareMultiplier:1,quests:{}};
@@ -35,6 +37,25 @@ wraithData['BuffsActive_'+db.playerId]=[[195,1000]];wraithRaw.data=wraithData;
 const wraithResult=ctx.DropRateModel.calculate(wraithRaw).characters.find(c=>c.id===db.playerId);
 assert.equal(wraithResult.loot.wraith,true);assert(Number.isFinite(wraithResult.loot.damage));assert(Number.isFinite(wraithResult.loot.accuracy));
 console.log('Saved Death Bringer Wraith mode selects Grimoire stats for material multikill.');
+const blocked={chance:0,mean:0,quantity:0,reason:'Blocked by loot filter'};
+for(const [source,icon] of [['mushG','EquipmentShirts16'],['Crystal0','SilverPen'],['Crystal1','SilverPen']]){
+ const row=rows.find(r=>r.source===source&&r.icon===icon);
+ assert(row,`Missing drop fixture ${source}/${icon}`);
+ assert.deepEqual(T.dropResult(row,wraithResult.normal,wraithResult.loot),blocked);
+}
+assert(T.dropResult(material,wraithResult.normal,wraithResult.loot).chance>0);
+const {lootFilters}=require('./drop-rate-model');
+const filteredSlots=Array.from({length:265},(_,i)=>`Item${i}`);
+const filterOptions={311:'hq'};
+assert.deepEqual(lootFilters({PrinterXtra:filteredSlots}),filteredSlots.slice(120,184));
+assert.deepEqual(lootFilters({PrinterXtra:filteredSlots,OptLacc:{311:'q'}}),filteredSlots.slice(120,200));
+assert.deepEqual(lootFilters({PrinterXtra:filteredSlots,OptLacc:{311:'h'}}),filteredSlots.slice(120,200));
+assert.deepEqual(lootFilters({PrinterXtra:filteredSlots,BundlesReceived:{bon_f:1}}),filteredSlots.slice(120,216));
+assert.deepEqual(lootFilters({
+ PrinterXtra:JSON.stringify(filteredSlots),OptionsListAccount:JSON.stringify({h:filterOptions}),BundlesReceived:JSON.stringify({h:{bon_f:1}})
+}),filteredSlots.slice(120,248));
+assert.deepEqual(lootFilters({}),[]);
+console.log('Saved loot filters block direct and rare drops within unlocked slots.');
 // Account stack modifiers apply to every relevant item, never ordinary materials.
 const stackBonuses={pack:2,goldenChance:{value:130},statueChance:{value:150},legend:600,statueUpgrade:200};
 assert.equal(M.stackBonus('FoodG4',{stackBonuses}).factor,16);

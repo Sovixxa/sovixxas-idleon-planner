@@ -27,9 +27,22 @@ function wraithStats(bonuses,options,total,form,marauder){
  const style=1+marauder*(total/100)/100;
  return {damage:(5+b(0)+b(6)+b(16)+b(33)+b(46))*(1+form/100)*(1+(b(8)+b(28)+b(43)+b(50))/100)*(1+(o(334)*b(13)+o(335)*b(21)+o(336)*b(31))/100)*(1+b(18)*log(o(330))/100)*style,accuracy:(2+b(1)+b(12)+b(25)+b(37)+b(47))*(1+(b(7)+b(38))/100)*(1+b(41)*log(o(332))/100)*style};
 }
+function lootFilters(data){
+ const printer=parse(data.PrinterXtra);
+ if(!Array.isArray(printer))return [];
+ const rawOptions=parse(data.OptionsListAccount??data.OptLacc);
+ const owned=(rawOptions?.h||rawOptions)?.[311];
+ const rawBundles=parse(data.BundlesReceived);
+ const bundles=rawBundles?.h||rawBundles;
+ // Native Filterslots adds 16 each for event-shop entries 8 (h) and 17 (q).
+ const eventSlots=typeof owned==='string'?16*(Number(owned.includes('h'))+Number(owned.includes('q'))):0;
+ const slots=64+eventSlots+(Number(bundles?.bon_f)===1?32:0);
+ return printer.slice(120,120+slots).filter(id=>typeof id==='string'&&id!==''&&id!=='0');
+}
 function calculate(raw,M=root.PrayerMath){
  const copy=JSON.parse(JSON.stringify(raw)),d=parse(copy.data)||copy;
  if(!Object.keys(d).some(k=>/^CharacterClass_\d+$/.test(k)))return {characters:[]};
+ const filters=lootFilters(d);
  const errors=[],originalError=console.error;let parsed;
  try{console.error=(...args)=>errors.push(String(args[0]));parsed=M.parseData(d,copy.charNames,copy.companion,copy.guildData,copy.serverVars||{},copy.accountCreateTime,copy.tournament);}finally{console.error=originalError;}
  if(errors.length)throw new Error('Some save sections could not be decoded. Import a fresh full export.');
@@ -58,7 +71,7 @@ function calculate(raw,M=root.PrayerMath){
    const cove=Number(ch.mapIndex)===216&&Number(holes?.[0]?.[ch.playerId])===17;
    const normal=result.dropRate,total=cove?parsed.account.hole.caverns.crystalGlunkoCove.dropRate:normal;
    if(!Number.isFinite(total))throw new Error('Non-finite drop rate');
-   let loot={rareMultiplier:1+M.getTalentBonus(ch.flatTalents,'RARES_EVERYWHERE!')/100,crystalRolls:ch.crystalSpawnChance?.embiggener||1,quests:parse(d['QuestComplete_'+ch.playerId])||{},stamps:parse(d.StampLvM)||[],recipes:parse(d.AnvilCraftStatus)||[],storage:parse(d.InvStorageUsed)||{},stampMultiplier:1+((parsed.account.bribes?.[1]?.done?parsed.account.bribes[1].value:0)+(parsed.account.bribes?.[8]?.done?parsed.account.bribes[8].value:0))/100,hpMultiplier:M.getMonsterHpTotal(1,ch,parsed.account)};try{const stats=M.getMaxDamage(ch,parsed.characters,parsed.account);Object.assign(loot,{damage:stats.maxDamage,accuracy:stats.accuracy,unlocked:parsed.account.towers?.towersTwo>.5,base:M.getMultiKillBase(ch,parsed.characters,parsed.account),perTier:Array.from({length:7},(_,world)=>M.getMultiKillPerTier(ch,parsed.characters,parsed.account,world))});}catch{}
+   let loot={filters,rareMultiplier:1+M.getTalentBonus(ch.flatTalents,'RARES_EVERYWHERE!')/100,crystalRolls:ch.crystalSpawnChance?.embiggener||1,quests:parse(d['QuestComplete_'+ch.playerId])||{},stamps:parse(d.StampLvM)||[],recipes:parse(d.AnvilCraftStatus)||[],storage:parse(d.InvStorageUsed)||{},stampMultiplier:1+((parsed.account.bribes?.[1]?.done?parsed.account.bribes[1].value:0)+(parsed.account.bribes?.[8]?.done?parsed.account.bribes[8].value:0))/100,hpMultiplier:M.getMonsterHpTotal(1,ch,parsed.account)};try{const stats=M.getMaxDamage(ch,parsed.characters,parsed.account);Object.assign(loot,{damage:stats.maxDamage,accuracy:stats.accuracy,unlocked:parsed.account.towers?.towersTwo>.5,base:M.getMultiKillBase(ch,parsed.characters,parsed.account),perTier:Array.from({length:7},(_,world)=>M.getMultiKillPerTier(ch,parsed.characters,parsed.account,world))});}catch{}
    const clamCharacter=clamCharacters[clamIndex];
    try{if(clamStats[clamIndex].error)throw Error(clamStats[clamIndex].error);loot.clamworksDamage=M.getMaxDamage({...clamCharacter,mapIndex:306,targetMonster:'w7a6'},clamCharacters,parsed.account).maxDamage;if(!Number.isFinite(loot.clamworksDamage))throw Error('Invalid Clamworks damage.');}catch(error){loot.clamworksError=error.message;}
    const bundles=parse(d.BundlesReceived)||{};
@@ -73,6 +86,6 @@ function calculate(raw,M=root.PrayerMath){
   }catch(error){return {id:ch.playerId,name:ch.name,className:ch.class,error:error.message,missing};}
  })};
 }
-root.DropRateModel={calculate,ledger,wraithStats};
+root.DropRateModel={calculate,ledger,lootFilters,wraithStats};
 if(typeof module!=='undefined')module.exports=root.DropRateModel;
 })(typeof window!=='undefined'?window:globalThis);

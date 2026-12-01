@@ -9,14 +9,24 @@
   function session(value){try{if(value){sessionStorage.setItem(SESSION,'1');if($('cloudRemember').checked)localStorage.setItem(SESSION,'1');}else{sessionStorage.removeItem(SESSION);localStorage.removeItem(SESSION);}}catch{}}
   try{$('cloudRemember').checked=localStorage.getItem(SESSION)==='1';}catch{}
   const login=(method,credentials)=>controller.connect(method,credentials,{remember:$('cloudRemember').checked});
-  const canRetry=status=>(status.connected||status.method==='resume')&&['error','reconnecting'].includes(status.phase);
+  const canRetry=status=>(status.connected||status.method==='resume')&&['error','reconnecting','partial'].includes(status.phase);
   let lastDisplayStatus=null;
   const freshnessNode=$('qolFreshness');
   if(freshnessNode)freshnessNode.hidden=true;
+  function summaryText(status){
+    if(status.busy)return 'Connecting…';
+    if(status.phase==='error')return 'Sync error';
+    if(status.connected&&navigator.onLine===false)return 'Offline';
+    if(status.phase==='reconnecting')return 'Reconnecting…';
+    if(status.phase==='partial')return 'Partial sync';
+    if(!status.connected)return freshnessNode?.textContent||'';
+    if(status.phase==='connecting')return 'Waiting for save…';
+    if(status.pending)return 'Update ready';
+    return status.lastApplied!=null?'Synced':'Waiting for save…';
+  }
   function combinedStatus(status){
     lastDisplayStatus=status;
-    const reading=freshnessNode?.textContent==='Reading save…';
-    $('cloudSummary').textContent=status.busy?'Connecting…':status.phase==='error'?'Sync error':status.connected&&navigator.onLine===false?'Offline':status.phase==='reconnecting'?'Reconnecting…':reading?'Reading save…':status.connected?(status.pending?'Update ready':'Synced'):(freshnessNode?.textContent||'');
+    $('cloudSummary').textContent=summaryText(status);
     $('cloudSummary').title=[freshnessNode?.title,$('cloudStatus').textContent,$('cloudTimes').textContent].filter(Boolean).join(' · ');
   }
   if(freshnessNode)new MutationObserver(()=>{if(lastDisplayStatus)combinedStatus(lastDisplayStatus);}).observe(freshnessNode,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['title']});
@@ -72,7 +82,7 @@
   $('cloudConnect').addEventListener('click',()=>{paused=false;});
   setInterval(()=>{const status=controller.getStatus();if(status.pending){$('cloudApply').disabled=!bridge.canApply();if(!paused&&bridge.canAutoApply())controller.applyPending();}},1500);
   window.addEventListener('pageshow',event=>{const status=controller.getStatus();if(event.persisted&&(status.connected||canRetry(status)))controller.retry();});
-  document.addEventListener('visibilitychange',()=>{const status=controller.getStatus();if(!document.hidden&&canRetry(status))controller.retry();});
+  document.addEventListener('visibilitychange',()=>{const status=controller.getStatus();if(!document.hidden&&status.phase!=='partial'&&canRetry(status))controller.retry();});
   draw(controller.getStatus());
   if(resume){resume=false;setTimeout(()=>controller.connect('resume'),0);}
 })();

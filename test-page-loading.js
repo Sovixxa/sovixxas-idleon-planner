@@ -3,8 +3,8 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync('app.js','utf8');
 const navigation=source.slice(source.indexOf('  function selectSideNav('),source.indexOf("  $('tabOptimizer').addEventListener"));
 const nodes=new Map();
-const $=id=>{if(!nodes.has(id))nodes.set(id,{classList:{values:new Set(),toggle(key,on){on?this.values.add(key):this.values.delete(key);},add(key){this.values.add(key);},remove(key){this.values.delete(key);}}});const node=nodes.get(id);node.setAttribute=()=>{};node.removeAttribute=()=>{};return node;};
-const context={clearTimeout,$,location:{hash:""},history:{replaceState(){}},state:null,stopSearch(){},cancelJellyPanels(){},updateRoute(){},practice:null,SKILL_PAGES:{},document:{querySelector:()=>null,querySelectorAll:()=>[]},renderWorldPage(){},renderHomeActivities(){},renderHome(){},selectWorkspaceTab(){}};
+const $=id=>{if(!nodes.has(id))nodes.set(id,{classList:{values:new Set(),toggle(key,on){on?this.values.add(key):this.values.delete(key);},add(key){this.values.add(key);},remove(key){this.values.delete(key);},contains(key){return this.values.has(key);}}});const node=nodes.get(id);node.setAttribute=()=>{};node.removeAttribute=()=>{};return node;};
+const context={clearTimeout,$,esc:String,location:{hash:""},history:{replaceState(){}},state:null,stopSearch(){},cancelJellyPanels(){},updateRoute(){},practice:null,SKILL_PAGES:{},document:{querySelector:()=>null,querySelectorAll:()=>[]},renderWorldPage(){},renderHomeActivities(){},renderHome(){},selectWorkspaceTab(){}};
 context.window=context;
 vm.createContext(context);vm.runInContext(navigation,context);
 for(const name of ['communitySheets','credits','shadowCaps','loadouts']){
@@ -16,6 +16,20 @@ for(const name of ['communitySheets','credits','shadowCaps','loadouts']){
  $('inputPanel').classList.remove('hidden');
 }
 context.selectSideNav('home');assert(!$('inputPanel').classList.values.has('hidden'));
+const loadSaveButton={};
+const world=$('worldContent');world.dataset={};world.querySelector=()=>loadSaveButton;
+$('pageHeading').textContent='Divinity';
+$('jsonInput').focus=()=>$('jsonInput').focused=true;
+$('changeJsonBtn').click=()=>$('inputPanel').classList.remove('hidden');
+$('inputPanel').classList.add('hidden');
+context.selectSideNav('divinity');
+assert.equal(world.dataset.page,'divinity');
+assert.match(world.innerHTML,/Import your IdleOn save/);
+assert(!$('workspace').classList.contains('hidden'));
+assert(!$('panelWorld').classList.contains('hidden'));
+loadSaveButton.onclick();
+assert(!$('inputPanel').classList.contains('hidden'));
+assert($('jsonInput').focused);
 const html=fs.readFileSync('dist/index.html','utf8');
 const release=html.match(/planner\.bundle\.js\?v=([a-f0-9]{12})/)[1];
 for(const [,file] of html.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))\?/g))if(!/^(?:https?:)?\/\//.test(file))assert(html.includes(file+"?v="+release));

@@ -17,6 +17,11 @@ function taskSource(task,a,cards){
   :type==='vial'?a.alchemy?.vials?.find(v=>v.name===key)
   :type==='card'?cards.get(task.id)?.card:null;
 }
+function arcadePurchase(level){
+ if(!Number.isInteger(level)||level<0||level>=102)return null;
+ const payment=level===101?'2 Omega Balls':level===100?'5 Royal Balls':'Gold Balls';
+ return {level:level+1,payment};
+}
 function rankTask(task,a,cards,data){
  const type=task.id.split(':')[0],s=taskSource(task,a,cards),level=n(s?.level);
  let group='resources',order=50,why='Check the next cost before committing resources.',cap=null;
@@ -37,7 +42,8 @@ function rankTask(task,a,cards,data){
   group='easy';order=40;why='Quick loadout check using banked food. Compare the replaced food and Beanstalk before moving it.';
  }else if(type==='arcade'){
   group='time';order=level===100?5:30;
-  why=level===100?'One level reaches the Lv 101 doubling; prioritize this when you can pay the Gold Ball cost.':'Gold Balls accumulate through Arcade play; check the next price and use spare balls.';
+  const purchase=arcadePurchase(level);
+  why=level===101?`Lv 102 raises the upgrade multiplier from 2× to 6× and costs ${purchase.payment}.`:level===100?`Lv 101 doubles the upgrade and costs ${purchase.payment}.`:'Gold Balls accumulate through Arcade play. Check the next price before spending.';
  }else if(type==='bubble'){
   group='time';order=s?.bubbleName==='GRIND_TIME'?20:35;
   why=level===0?'Use available brewing attempts to unlock this bubble; success is not guaranteed.':'Keep automatic levels running and spend surplus liquids/materials in batches; the entire milestone is not assumed affordable.';
@@ -114,8 +120,13 @@ function build(parsed,kind,data){
   add({id:'vault:'+index,title:`${unlocked?'Upgrade':'Unlock'} ${name}`,current:`Lv ${u.level} / ${u.maxLevel}`,target:unlocked?`Lv ${u.level+1}`:`${u.unlockLevel} total Vault levels`,section:unlocked?'Resource upgrades':'Unlocks',priority:unlocked?20:45,page:'upgradeVault',location:'Codex → Upgrade Vault',reason:unlocked?'This relevant upgrade is unlocked and below its saved cap.':`Saved total Vault levels: ${a.upgradeVault.totalUpgradeLevels}; this upgrade is still locked.`,steps:unlocked?[`Select ${name} in the Vault.`,`Check the next price ([[nextCoinCost]] in this export).`,`Buy one level if it fits your budget; stop before a more important upgrade is delayed.`]:[`Raise total Vault levels from ${a.upgradeVault.totalUpgradeLevels} toward ${u.unlockLevel}.`,`Return to ${name} when unlocked and check the first-level price.`],gate:'Coin affordability is not established. Level targets are one-step plans, not an efficiency ranking.'});
  }
  if(!has('ArcadeUpg'))unknown.push('Arcade upgrades');
- else for(const index of cfg.arcade){const u=a.arcade?.shop?.[index];if(!u||n(u.level)===null)continue;if(u.level>=101){covered.push(`Arcade ${pretty(u.effect)} Lv 101`);continue;}
-  add({id:'arcade:'+index,title:`Raise Arcade ${pretty(u.effect).replace(/[+{%}]/g,'').trim()}`,current:`Lv ${u.level}`,target:`Lv ${u.level+1} (long-term milestone: 101)`,section:'Resource upgrades',priority:25,page:'arcade',location:'World 2 → Arcade → Gold Ball Shop',reason:'The relevant shop entry is below the level-101 milestone.',steps:['Open the matching Arcade upgrade entry.',u.active?'Check its current purchase price.':'Check when this entry is available in the shop rotation.','Use spare Gold Balls for the next level; avoid treating all additive points as equal to total-stat percent gains.'],gate:'Shop rotation and Gold Ball affordability must be checked.'});}
+ else for(const index of cfg.arcade){
+  const u=a.arcade?.shop?.[index],level=n(u?.level);
+  if(!Number.isInteger(level)||level<0)continue;
+  const purchase=arcadePurchase(level);
+  if(!purchase){covered.push(`Arcade ${pretty(u.effect)} Lv ${level}`);continue;}
+  add({id:'arcade:'+index,title:`Raise Arcade ${pretty(u.effect).replace(/[+{%}]/g,'').trim()}`,current:`Lv ${level}`,target:`Lv ${purchase.level}`,section:'Resource upgrades',priority:25,page:'arcade',location:'World 2 → Arcade → Upgrade Shop',reason:'This Arcade upgrade still has levels available.',steps:['Open the matching Arcade upgrade entry.',u.active?'Check its current purchase price.':'Check when this entry is available in the shop rotation.',`Use ${purchase.payment} for Lv ${purchase.level}.`],gate:'Check the current rotation and saved balance before spending.'});
+ }
  if(!has('CauldronInfo'))unknown.push('Alchemy bubble levels');
  else for(const b of Object.values(a.alchemy?.bubbles||{}).flat().filter(b=>cfg.bubbles.includes(b.bubbleName))){
   const level=n(b.level);if(level===null)continue;const name=pretty(b.bubbleName),grind=b.bubbleName==='GRIND_TIME';
@@ -189,9 +200,10 @@ function upgradeBonus(task,a,cardTasks){
   if(!Number.isFinite(target)||source.x1==null||source.x2==null)return unavailable('Source formula unavailable.');
   from=curve(source,level);to=curve(source,target);effect=source.effect||source.desc;
   if(type==='arcade'){
-   // Includes the special doubling at level 101. Companion scaling is omitted
+   // Includes the special multipliers at levels 101 and 102. Companion scaling is omitted
    // consistently on both sides, including upgrades currently at level zero.
-   from*=level>100?2:1;to*=target>100?2:1;
+   const milestoneMultiplier=lv=>lv===102?6:lv===101?2:1;
+   from*=milestoneMultiplier(level);to*=milestoneMultiplier(target);
   }
  }
  if(!Number.isFinite(from)||!Number.isFinite(to))return unavailable('Source formula unavailable.');
@@ -201,5 +213,5 @@ function upgradeBonus(task,a,cardTasks){
  return {available:true,from,to,delta,text:`${label}: ${number(from)}${unit} → ${number(to)}${unit} (${delta>=0?'+':''}${number(delta)}${percent?' percentage points':' effect units'})`,
   note:`${pretty(effect||source.stat||'Upgrade bonus')}. ${type==='vault'?'Uses current Vault scaling; per-kill/card conditions still apply.':'Before character/account scaling; Arcade includes the Lv 101 doubling.'} This is the source bonus, not the percentage gain to final Class EXP, DR or damage.`};
 }
-root.StatTodoModel={build,bubbleMilestone};
+root.StatTodoModel={build,bubbleMilestone,arcadePurchase};
 })(typeof window!=='undefined'?window:globalThis);

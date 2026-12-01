@@ -2,7 +2,7 @@
 'use strict';
 const data={
   "checked": "2026-09-23",
-  "source": "Installed IdleOn game client",
+  "source": "IdleOn game client snapshots",
   "sha256": "49a106e5ea60bd6eb3ec36173b7f43720a2805329d1fe08a4fada822c617165c",
   "caps": [
     {
@@ -10,7 +10,7 @@ const data={
       "system": "Smithing",
       "name": "Anvilnomics",
       "limit": "90% cost reduction",
-      "note": "Anvil point purchases still cost at least 10% of their undiscounted cost. This applies to both coin and material purchases.",
+      "note": "Anvil points still cost at least 10% of their base coin or material price.",
       "evidence": {
         "offset": 4927984,
         "expression": "Math.max(.1,1-c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.AnvilProdCost)/100)"
@@ -22,7 +22,7 @@ const data={
       "system": "Statues",
       "name": "Startue EXP",
       "limit": "50% EXP retained",
-      "note": "The statue level-up routine subtracts at least 50% of the EXP requirement. A larger displayed bubble bonus does not increase this refund in this client.",
+      "note": "Statue upgrades spend at least half of the required EXP.",
       "evidence": {
         "offset": 6738619,
         "expression": "Math.max(.5,1-c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.StatueStartEXP)/100)"
@@ -34,7 +34,7 @@ const data={
       "system": "Stamps",
       "name": "Material-cost vial",
       "limit": "90% reduction",
-      "note": "The MatCostStamp vial multiplier bottoms out at 10% of material cost. Other independent discounts can still apply.",
+      "note": "The vial leaves at least 10% of the material cost. Other stamp discounts still apply.",
       "evidence": {
         "offset": 4385675,
         "expression": "Math.max(.1,1-c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchVials.h.MatCostStamp)/100)"
@@ -70,7 +70,7 @@ const data={
       "system": "Dungeons",
       "name": "Drop rarity contribution",
       "limit": "3×",
-      "note": "Dungeon kill rewards clamp the character drop-rarity factor to 3×. This does not cap normal-world drop rate.",
+      "note": "The character drop-rarity bonus adds up to 3× to dungeon kill rewards.",
       "evidence": {
         "offset": 4564453,
         "expression": "Math.min(3,x._customBlock_TotalStats(\"Drop_Rarity\"))"
@@ -82,7 +82,7 @@ const data={
       "system": "Dungeons",
       "name": "Card chance contribution",
       "limit": "2×",
-      "note": "The dungeon card-chance stat contributes at most 2×; the separate server multiplier is applied afterward.",
+      "note": "The character stat adds up to 2× before the separate server bonus.",
       "evidence": {
         "offset": 4568450,
         "expression": "Math.min(2,p._customBlock_DungeonStat(\"CardChance\"))"
@@ -142,7 +142,7 @@ const data={
       "system": "Alchemy",
       "name": "Undeveloped Costs + vial",
       "limit": "95% combined reduction",
-      "note": "The all-bubble discount and AlchBubbleCost vial share one 95% limit. This is separate from each colour’s Bargain bubble.",
+      "note": "Undeveloped Costs and the vial share this limit. Each colour’s Bargain bubble applies separately.",
       "evidence": {
         "offset": 5067803,
         "expression": "Math.max(.05,1-(c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchVials.h.AlchBubbleCost)+c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.BubbleCost))/100)"
@@ -166,7 +166,7 @@ const data={
       "system": "Alchemy",
       "name": "Bargain Tag purchases",
       "limit": "90% reduction",
-      "note": "The 0.75-per-purchase multiplier stops at 0.1. The ninth purchase reaches the cap; further purchases cannot improve this factor.",
+      "note": "The ninth purchase reaches the discount cap.",
       "evidence": {
         "offset": 5067973,
         "expression": "Math.max(.1,Math.pow(.75,c.asNumber(a.engine.getGameAttribute(\"OptionsListAccount\")[62])))"
@@ -178,7 +178,7 @@ const data={
       "system": "Alchemy",
       "name": "AFK EXP doubling",
       "limit": "90% combined chance",
-      "note": "AFK ExpExp, the bribe, guild bonus, card, Post Office and Superbit contribution share this cap. A higher displayed bubble value does not bypass it.",
+      "note": "The bubble, bribe, guild, card, Post Office and Superbit bonuses share this cap.",
       "evidence": {
         "offset": 5512415,
         "expression": "Math.min(90,c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.DubEXP)+q._customBlock_GetBribeBonus(\"7\")+(p._customBlock_GuildBonuses(15)+Math.min(w._customBlock_CardBonusREAL(47),20)+(c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.BoxRewards.h[\"14a\"])+15*m._customBlock_GamingStatType(\"SuperBitType\",10,0))))"
@@ -202,7 +202,7 @@ const data={
       "system": "Arcade",
       "name": "Arcade ball-rate stamp",
       "limit": "+50%",
-      "note": "Only the stamp’s contribution to arcade ball generation is clamped here. Other ball-generation bonuses still add.",
+      "note": "The cap applies to the stamp. Other ball-generation bonuses still add.",
       "evidence": {
         "offset": 7747524,
         "expression": "Math.min(50,k._customBlock_StampBonusOfTypeX(\"ArcadeBallz\"))"
@@ -286,7 +286,7 @@ const data={
       "system": "Lab",
       "name": "Line-width EXP contribution",
       "limit": "+100%",
-      "note": "The four-times-line-width contribution to Lab EXP caps at +100%. This caps that EXP contribution, not Lab line width itself.",
+      "note": "Line width can add up to +100% Lab EXP.",
       "evidence": {
         "offset": 4211375,
         "expression": "Math.min(100,4*p._customBlock_Labb(\"BonusLineWidth\",\"0\",a.engine.getGameAttribute(\"GetPlayersUsernames\").indexOf(a.engine.getGameAttribute(\"UserInfo\")[0]),0))"
@@ -310,7 +310,7 @@ const data={
       "system": "Divinity",
       "name": "Gifts Abound",
       "limit": "35%",
-      "note": "Chance to keep Divinity points when making an offering. The spending routine caps the bubble at 35%, even if its tooltip shows more.",
+      "note": "This bubble gives up to a 35% chance to keep Divinity points when offering.",
       "evidence": {
         "offset": 10258763,
         "expression": "Math.min(.35,c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.Y4)/100)"
@@ -334,7 +334,7 @@ const data={
       "system": "Gaming",
       "name": "POING high-score multiplier",
       "limit": "25×",
-      "note": "The POING multiplier used for bit gain stops at 25×, even if the standalone high-score formula continues increasing.",
+      "note": "POING can multiply bit gains by up to 25×.",
       "evidence": {
         "offset": 10624306,
         "expression": "Math.min(25,m._customBlock_GamingStatType(\"GamingPOINGmulti\",0,0))"
@@ -357,11 +357,12 @@ const data={
       "world": "World 5",
       "system": "Gaming",
       "name": "Chemical preservation",
-      "limit": "80%",
-      "note": "Chemical import and Palette preservation bonuses share an 80% limit.",
+      "limit": "75%",
+      "note": "Chemical import and Palette preservation bonuses share a 75% limit.",
       "evidence": {
-        "offset": 10441988,
-        "expression": "Math.min(.8,(m._customBlock_GamingStatType(\"ImportItemBonus\",5,0)+m._customBlock_GamingStatType(\"PaletteBonus\",9,0))/100)"
+        "offset": 10559649,
+        "expression": "Math.min(.75,(m._customBlock_GamingStatType(\"ImportItemBonus\",5,0)+m._customBlock_GamingStatType(\"PaletteBonus\",9,0))/100)",
+        "sha256": "c7b0b20b290c71a7e4df1a2cf370a468d4d1d0759be14be25908a4e38448252a"
       },
       "id": "cap-030"
     },
@@ -502,7 +503,7 @@ const data={
       "system": "Spelunking",
       "name": "Multi-resource value",
       "limit": "100",
-      "note": "The Spelunking multi-resource formula caps its value at 100, including its bubble and Jelly bonuses.",
+      "note": "The bubble and Jelly bonuses count toward this shared cap.",
       "evidence": {
         "offset": 10995151,
         "expression": "Math.min(100,2+(c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.W11)+q._customBlock_JellyOperation(\"RoG_BonusQTY\",47,0)))"
@@ -574,7 +575,7 @@ const data={
       "system": "Research",
       "name": "Research AFK gain rate",
       "limit": "100%",
-      "note": "The combined Research AFK-rate formula caps at 100%; additional AFK-rate bonuses above that do not increase it.",
+      "note": "Research AFK gains use up to 100% AFK rate.",
       "evidence": {
         "offset": 4412704,
         "expression": "Math.min(1,.01+(m._customBlock_Companions(28)+(m._customBlock_Holes(\"GambitBonuses\",15,0)+(m._customBlock_Minehead(\"BonusQTY\",1,0)+(m._customBlock_Minehead(\"BonusQTY\",10,0)+(m._customBlock_ResearchStuff(\"Grid_Bonus\",71,0)+(m._customBlock_ResearchStuff(\"Grid_Bonus\",111,0)+(Math.min(6,Math.round(c.asNumber(a.engine.getGameAttribute(\"Sailing\")[3][36])))+(Math.min(x._customBlock_RunCodeOfTypeXforThingY(\"CardLv\",\"w7b11\"),10)+(20*m._customBlock_Companions(153)+10*m._customBlock_CompLV2(153)+(2*c.asNumber(a.engine.getGameAttribute(\"GemItemsPurchased\")[45])+(m._customBlock_SushiStuff(\"RoG_BonusQTY\",4,0)+m._customBlock_SushiStuff(\"RoG_BonusQTY\",24,0))))))))))))/100)"
@@ -598,7 +599,7 @@ const data={
       "system": "Minehead",
       "name": "Currency-gain bonus factor",
       "limit": "3×",
-      "note": "The Minehead bonus #6 factor contributes at most 3× currency gain. This does not cap the total currency multiplier.",
+      "note": "This Minehead bonus adds up to a 3× factor. Other currency bonuses still apply.",
       "evidence": {
         "offset": 11055667,
         "expression": "Math.min(3,1+m._customBlock_Minehead(\"BonusQTY\",6,0)/100)"
@@ -693,11 +694,12 @@ const data={
       "world": "Masterclasses",
       "system": "Arcane Cultist",
       "name": "Prisma bubble multiplier",
-      "limit": "4×",
-      "note": "The combined Prisma multiplier stops at 4× in this client. Individual bubbles can still hit their own lower effective limits.",
+      "limit": "5×",
+      "note": "Individual bubbles may reach their own effect caps before Prisma reaches 5×.",
       "evidence": {
-        "offset": 10951804,
-        "expression": "Math.min(4,2+(m._customBlock_ArcaneType(\"ArcaneUpgBonus\",45,0)+(p._customBlock_ArcadeBonus(54)+(m._customBlock_SushiStuff(\"RoG_BonusQTY\",23,0)+q._customBlock_JellyOperation(\"RoG_BonusQTY\",36,0))+(m._customBlock_Thingies(\"HaveW6Trophy\",0,0)+(m._customBlock_GamingStatType(\"PaletteBonus\",28,0)+(.2*p._customBlock_Labb(\"TotalPurpleSigils\",\"0\",0,0)+m._customBlock_FarmingStuffs(\"ExoticBonusQTY\",48,0)))))+(m._customBlock_Thingies(\"LegendPTS_bonus\",36,0)+50*m._customBlock_Companions(88)))/100)"
+        "offset": 11086231,
+        "expression": "Math.min(5,2+(m._customBlock_ArcaneType(\"ArcaneUpgBonus\",45,0)+(p._customBlock_ArcadeBonus(54)+(m._customBlock_SushiStuff(\"RoG_BonusQTY\",23,0)+q._customBlock_JellyOperation(\"RoG_BonusQTY\",36,0))+(m._customBlock_Thingies(\"HaveW6Trophy\",0,0)+(m._customBlock_GamingStatType(\"PaletteBonus\",28,0)+(.2*p._customBlock_Labb(\"TotalPurpleSigils\",\"0\",0,0)+m._customBlock_FarmingStuffs(\"ExoticBonusQTY\",48,0)))))+(m._customBlock_Thingies(\"LegendPTS_bonus\",36,0)+50*m._customBlock_Companions(88)))/\n100)",
+        "sha256": "c7b0b20b290c71a7e4df1a2cf370a468d4d1d0759be14be25908a4e38448252a"
       },
       "id": "cap-058"
     },
@@ -706,7 +708,7 @@ const data={
       "system": "Arcane Cultist",
       "name": "Extra arcane monster spawns",
       "limit": "+3 monsters",
-      "note": "The random additional-spawn term from the Tesseract upgrade is capped at three. Base talent spawns are added separately.",
+      "note": "The Tesseract upgrade can add up to three random spawns on top of the talent’s base spawns.",
       "evidence": {
         "offset": 10952580,
         "expression": "Math.min(3,c.randomFloat()+m._customBlock_ArcaneType(\"ArcaneUpgBonus\",26,0)/100)"
@@ -778,7 +780,7 @@ const data={
       "system": "Combat",
       "name": "Normal damage mastery",
       "limit": "80%",
-      "note": "The ordinary damage calculation clamps mastery to 80%. Masterclass modes have their own formulas.",
+      "note": "The 80% limit applies to ordinary attacks. Masterclass modes have separate limits.",
       "evidence": {
         "offset": 4070766,
         "expression": "Math.min(.8,.35-k._customBlock_GetTalentNumber(2,113)/100+(c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.Mastery)+(w._customBlock_CardBonusREAL(21)+(k._customBlock_GetTalentNumber(1,123)+w._customBlock_EtcBonuses(\"21\"))))/100)"
@@ -790,7 +792,7 @@ const data={
       "system": "Combat",
       "name": "Normal bow attack interval",
       "limit": "0.05 seconds minimum",
-      "note": "The normal bow attack formula has a 0.05-second floor. Tempest and Arcanist branches use different formulas; animation timing can impose further limits.",
+      "note": "The 0.05-second limit applies to normal bow attacks. Masterclass attacks and animation timing can differ.",
       "evidence": {
         "offset": 4219445,
         "expression": "Math.max(.05,(.7+(10-c.asNumber(a.engine.getGameAttribute(\"DummyNumbersStatManager\").h.WaitTimeSPD))/5+.1)/(1+(w._customBlock_EtcBonuses(\"56\")+(q._customBlock_MealBonus(\"AtkSpd\")+(q._customBlock_chipBonuses(\"atkspd\")+(c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.BAspd)+c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.BoxRewards.h[\"12b\"])))))/100))"
@@ -802,7 +804,7 @@ const data={
       "system": "Combat",
       "name": "AFK attack interval",
       "limit": "0.1 seconds minimum",
-      "note": "The attack interval used by the AFK calculation cannot fall below 0.1 seconds. This is not a cap on the displayed attack-speed bonus.",
+      "note": "Only one attack per 0.1 seconds can count toward AFK gains.",
       "evidence": {
         "offset": 4220639,
         "expression": "Math.max(.1,(1+(10-c.asNumber(a.engine.getGameAttribute(\"DummyNumbersStatManager\").h.WaitTimeSPD))/5)/(1+(w._customBlock_EtcBonuses(\"56\")+(q._customBlock_MealBonus(\"AtkSpd\")+(q._customBlock_chipBonuses(\"atkspd\")+(c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.AlchBubbles.h.BAspd)+c.asNumber(a.engine.getGameAttribute(\"DNSM\").h.BoxRewards.h[\"12b\"])))))/100))"
@@ -814,7 +816,7 @@ const data={
       "system": "Combat",
       "name": "Movement-speed ceiling",
       "limit": "219%",
-      "note": "The final movement function clamps its speed multiplier to 2.19. Earlier movement-speed branches can impose lower limits.",
+      "note": "Some movement effects have a lower limit.",
       "evidence": {
         "offset": 4102356,
         "expression": "Math.min(2.19,x._customBlock_PlayerSpeedBonus())"
@@ -886,7 +888,7 @@ const data={
       "system": "Skilling",
       "name": "Mining action speed",
       "limit": "0.57 seconds minimum",
-      "note": "The Mining speed calculation has a 0.57-second floor. More speed beyond that cannot shorten this interval.",
+      "note": "Mining actions take at least 0.57 seconds.",
       "evidence": {
         "offset": 4167774,
         "expression": "MiningSpeed\"==e)return t=a.engine.getGameAttribute(\"ItemDefinitionsGET\"),r=\"\"+h.string(a.engine.getGameAttribute(\"EquipmentOrder\")[1][0]),3>c.asNumber(t.h[r].h.Speed)?(t=a.engine.getGameAttribute(\"DNSM\").h.TotStatSkMAP,s=a.engine.getGameAttribute(\"ItemDefinitionsGET\"),r=\"\"+h.string(a.engine.getGameAttribute(\"EquipmentOrder\")[1][0]),i=Math.max((5.7+Math.pow(4-c.asNumber(s.h[r].h.Speed),2.2)-(.9*Math.pow(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1]),.5)/(Math.pow(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1]),.5)+250)+.6*c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1])/(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1])+40)))/(1+(q._customBlock_TotalFoodBonuses(\"MiningSpeedBoosts\")+(w._customBlock_CardBonusREAL(34)+(k._customBlock_GetTalentNumber(1,637)+(w._customBlock_EtcBonuses(\"61\")+Math.round(p._customBlock_MainframeBonus(112)/20)))))/100),.57)):(t=a.engine.getGameAttribute(\"DNSM\").h.TotStatSkMAP,s=a.engine.getGameAttribute(\"ItemDefinitionsGET\"),r=\"\"+h.string(a.engine.getGameAttribute(\"EquipmentOrder\")[1][0]),i=Math.max((5.7-(.2*Math.pow(c.asNumber(s.h[r].h.Speed),1.3)+(.9*Math.pow(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1]),.5)/(Math.pow(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1]),.5)+250)+.6*c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1])/(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1])+40))))/(1+(q._customBlock_TotalFoodBonuses(\"MiningSpeedBoosts\")+(w._customBlock_CardBonusREAL(34)+(k._customBlock_GetTalentNumber(1,637)+(w._customBlock_EtcBonuses(\"61\")+Math.round(p._customBlock_MainframeBonus(112)/20)))))/100),.57)),t.h[e]=i,a.engine.getGameAttribute(\"DNSM\").h.TotStatSkMAP.h[e];if(\"MiningEXPmulti\"==e)return a.engine.getGameAttribute(\"DNSM\").h.SkillageDN=0,c.asNumber(a.engine.getGameAttribute(\"Lv0\")[1])<c.asNumber(a.engine.getGameAttribute(\"Lv0\")[4])?(t=a.eng"
@@ -898,7 +900,7 @@ const data={
       "system": "Skilling",
       "name": "Chopping action speed",
       "limit": "0.57 seconds minimum",
-      "note": "The Chopping speed calculation has a 0.57-second floor. More speed beyond that cannot shorten this interval.",
+      "note": "Chopping actions take at least 0.57 seconds.",
       "evidence": {
         "offset": 4176772,
         "expression": "ChoppinSpeed\"==e)return t=a.engine.getGameAttribute(\"ItemDefinitionsGET\"),r=\"\"+h.string(a.engine.getGameAttribute(\"EquipmentOrder\")[1][1]),3>c.asNumber(t.h[r].h.Speed)?(t=a.engine.getGameAttribute(\"DNSM\").h.TotStatSkMAP,s=a.engine.getGameAttribute(\"ItemDefinitionsGET\"),r=\"\"+h.string(a.engine.getGameAttribute(\"EquipmentOrder\")[1][1]),i=Math.max((5.7+Math.pow(4-c.asNumber(s.h[r].h.Speed),2.2)-(.9*Math.pow(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[3]),.5)/(Math.pow(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[3]),.5)+250)+.6*c.asNumber(a.engine.getGameAttribute(\"Lv0\")[3])/(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[3])+40)))/(1+(q._customBlock_TotalFoodBonuses(\"ChoppinSpeedBoosts\")+(w._customBlock_CardBonusREAL(37)+(k._customBlock_GetTalentNumber(1,637)+(w._customBlock_EtcBonuses(\"61\")+Math.round(p._customBlock_MainframeBonus(112)/20)))))/100),.57)):(t=a.engine.getGameAttribute(\"DNSM\").h.TotStatSkMAP,s=a.engine.getGameAttribute(\"ItemDefinitionsGET\"),r=\"\"+h.string(a.engine.getGameAttribute(\"EquipmentOrder\")[1][1]),i=Math.max((5.7-(.2*Math.pow(c.asNumber(s.h[r].h.Speed),1.3)+(.9*Math.pow(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[3]),.5)/(Math.pow(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[3]),.5)+250)+.6*c.asNumber(a.engine.getGameAttribute(\"Lv0\")[3])/(c.asNumber(a.engine.getGameAttribute(\"Lv0\")[3])+40))))/(1+(q._customBlock_TotalFoodBonuses(\"ChoppinSpeedBoosts\")+(w._customBlock_CardBonusREAL(37)+(k._customBlock_GetTalentNumber(1,637)+(w._customBlock_EtcBonuses(\"61\")+Math.round(p._customBlock_MainframeBonus(112)/20)))))/100),.57)),t.h[e]=i,a.engine.getGameAttribute(\"DNSM\").h.TotStatSkMAP.h[e];if(\"ChoppinEXPmulti\"==e)return t=a.engine.getGameAttribute(\"DNSM\").h.TotStatSkMAP,i=x._customBlock_SkillStats(\"AllSkillxpMULTI\")*(1+(k._customBlock_GetTalentNumber(1,464)+(k._custo"
@@ -910,7 +912,7 @@ const data={
       "system": "Combat",
       "name": "Crystal spawn chance",
       "limit": "10% per roll",
-      "note": "Natural crystal spawn chance is capped at 10%. Excess chance still feeds Crystal Embiggener, so going over this cap is not necessarily wasted.",
+      "note": "Chance above 10% still counts toward Crystal Embiggener.",
       "evidence": {
         "offset": 4019207,
         "expression": "CrystalSpawnCAP\"==e)return.1;if(\"CrystalEmbiggener\"==e)return Math.max(1,x._customBlock_ArbitraryCode(\"CrystalSpawn\")/x._customBlock_ArbitraryCode(\"CrystalSpawnCAP\"));if(\"GiantMob\"==e)return 5<p._customBlock_prayersReal(5,0)?5>c.asNumb"

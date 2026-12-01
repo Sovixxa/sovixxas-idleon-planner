@@ -46,12 +46,36 @@ for(const wave of [0,...random[53].flatMap(v=>[Number(v)-1,Number(v),Number(v)+1
  near(Teams.arenaSlots(wave),env.p._customBlock_Breeding('PetBattleSlots','0',0,0));
 }
 assert(models.ProgressionModels.build(arenaModel,{}).petArena.every(r=>r.status==='unknown'));
-// Egg power must remain valid without any Beast Master in the roster.
-attrs.Lv0=Array(12).fill(0);attrs.Lv0[11]=50;env.p._customBlock_getbonus2=()=>1;
-const range=parser.getEggsPowerRange([{class:'Warrior',skillsInfo:{breeding:{level:50}},flatTalents:[]}]);
-for(let tier=1;tier<=11;tier++){
- env.c.randomFloatBetween=(lo,hi)=>hi;near(range[tier-1].minPower,env.p._customBlock_Breeding('PetQTYonBreed','0',tier,0));
- env.c.randomFloatBetween=(lo,hi)=>lo;near(range[tier-1].maxPower,env.p._customBlock_Breeding('PetQTYonBreed','0',tier,0));
+// Both ends of the native roll depend on account-wide Breeding level and the best Paw bonus.
+const paw=baseLevel=>({name:'CURVITURE_OF_THE_PAW',talentId:373,baseLevel,x1:1.2,x2:100,funcX:'decayMulti'});
+const powerCases=[
+ {level:1,bonus:1,pawLevels:[]},
+ {level:12,bonus:1,pawLevels:[0],addedLevels:100},
+ {level:33,bonus:1.6,pawLevels:[25,100]},
+ {level:34,bonus:1.6,pawLevels:[75,25],addedLevels:25},
+ {level:50,bonus:1,pawLevels:[]},
+ {level:100,bonus:1+1.2*1500/1600,pawLevels:[1500]}
+];
+attrs.Lv0=Array(12).fill(0);
+for(const {level,bonus,pawLevels,addedLevels=0} of powerCases){
+ attrs.Lv0[11]=level;
+ env.p._customBlock_getbonus2=(kind,id,character)=>{
+  assert.deepEqual([kind,id,character],[1,373,-1]);
+  return bonus;
+ };
+ const characters=[
+  {class:'Warrior',skillsInfo:{breeding:{level}},flatTalents:[],addedLevels,afkTime:2},
+  ...pawLevels.map(baseLevel=>({class:'Wind Walker',skillsInfo:{breeding:{level:1}},flatTalents:[paw(baseLevel)],afkTime:1}))
+ ];
+ const range=parser.getEggsPowerRange(characters);
+ assert.equal(range.length,11);
+ for(let tier=1;tier<=11;tier++){
+  const {minPower,maxPower}=range[tier-1];
+  env.c.randomFloatBetween=(lo,hi)=>hi;
+  near(minPower,env.p._customBlock_Breeding('PetQTYonBreed','0',tier,0));
+  env.c.randomFloatBetween=(lo,hi)=>lo;
+  near(maxPower,env.p._customBlock_Breeding('PetQTYonBreed','0',tier,0));
+ }
 }
 for(let level=1;level<20;level++){
  const threshold=Math.floor((1+level**1.6)*1.7**level);

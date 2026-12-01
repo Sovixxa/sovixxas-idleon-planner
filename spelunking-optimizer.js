@@ -20,7 +20,8 @@ function sourceMetric(s,x){
 function effects(before,after){return misc.map(x=>({...x,before:source(before,x),after:source(after,x)})).filter(x=>x.after!==x.before);}
 function amberTier(s){const tiers=[[66,'Pink',1e36,'#f58cdb'],[51,'Red',1e21,'#ff7474'],[41,'Green',1e9,'#83e879'],[20,'Blue',1e3,'#75c7ff']];const t=tiers.find(([i])=>s.levels[i]>0)||[-1,'Orange',1,'#ffb255'];return {name:t[1],divisor:t[2],color:t[3]};}
 function amberChances(s){const b=i=>bonus(s,i),swap=b(67),raw=b(7);return {drop:Math.min(.8,(15+45*raw/(250+raw)+b(52))/100/(1+9*swap)),extra:(5+b(42))/100/(1+19*swap)};}
-function amberAmount(s){const b=i=>bonus(s,i),product=ids=>ids.reduce((v,i)=>v*(1+b(i)/100),1);return (1+(b(7)+b(20)+b(41)+b(51))/100)*(1+b(6)*(30+b(6))*s.overstim/100)*product([8,9,10,44,60])*(1+b(21)*Math.max(1,n(s.delveDepth)||1)/150)*(1+b(35)*n(s.clearedDepths)/100)*(1+14*b(67));}
+function jobsAllDoneMultiplier(s,clearedDepths=s.clearedDepths){return 1+bonus(s,35)*n(clearedDepths)/100;}
+function amberAmount(s){const b=i=>bonus(s,i),product=ids=>ids.reduce((v,i)=>v*(1+b(i)/100),1);return (1+(b(7)+b(20)+b(41)+b(51))/100)*(1+b(6)*(30+b(6))*s.overstim/100)*product([8,9,10,44,60])*(1+b(21)*Math.max(1,n(s.delveDepth)||1)/150)*jobsAllDoneMultiplier(s)*(1+14*b(67));}
 function metric(s,goal){
  if(goal==='balanced')return Math.sqrt(metric(s,'power'))*Math.sqrt(metric(s,'amber'));
  if(goal==='outside')return Math.exp(misc.reduce((v,x)=>v+Math.log(sourceMetric(s,x)),0)/misc.length);if(goal==='amber'){const chance=amberChances(s);return amberAmount(s)*chance.drop*(1+chance.extra);}if(s.tutorialStep<8)return 2;const b=i=>bonus(s,i),product=ids=>ids.reduce((v,i)=>v*(1+b(i)/100),1);return (1+b(0))*product([1,2,3,46,54])*(1+(b(14)+b(15)+b(16)+b(17))/100);}
@@ -76,5 +77,5 @@ function plan(initial,options={}){
  const stopReason=steps.length>=limit||blockedByLimit?(budgetMode?'safety-limit':'purchase-limit'):next?'unaffordable':'no-benefit';
  return {steps,spent,funding,stopReason,nextPurchase:next,remainingAmber:s.amber,gain:metric(s,options.goal)/start-1,powerGain:metric(s,'power')/metric(initial,'power')-1,amberGain:metric(s,'amber')/metric(initial,'amber')-1,effects:effects(initial,s),state:s};
 }
-const api={decode,bonus,metric,cost,calibration,plan,misc,source,effects,amberTier,hoardMultiplier,amberChances,amberAmount,discount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SpelunkingOptimizer=api;
+const api={decode,bonus,metric,cost,calibration,plan,misc,source,effects,amberTier,hoardMultiplier,amberChances,amberAmount,jobsAllDoneMultiplier,discount};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SpelunkingOptimizer=api;
 })(typeof window!=='undefined'?window:globalThis);

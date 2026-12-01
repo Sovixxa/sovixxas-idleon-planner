@@ -7,6 +7,7 @@ import { getActiveBubbleBonus, getBubbleBonus } from '@parsers/world-2/alchemy';
 import { mapNames, randomList, totems } from '@website-data';
 import { isJadeBonusUnlocked } from '@parsers/world-6/sneaking';
 import { isSuperbitUnlocked } from '@parsers/world-5/gaming';
+import { isMasteryBonusUnlocked } from '@parsers/misc';
 
 
 export const getTotems = (idleonData: any) => {
@@ -81,9 +82,14 @@ export const getSoulsReward = ({ waveMulti, minEfficiency, efficiency, foodEffec
   return Math.floor(5 * (1 + efficiencyBonus / 100) * waveMulti * (1 + foodEffect / 100));
 }
 
+const getWorshipCardBonus = (character: any, account: any, effect: string) => {
+  const passive = account?.rift?.currentRift != null && isMasteryBonusUnlocked(account.rift, account.totalSkillsLevels?.worship?.rank, 2);
+  return getCardBonusByEffect(passive ? account.cards : character?.cards?.equippedCards, effect);
+};
+
 export const getMaxCharge = (character: any, account: any) => {
   const mainStat = mainStatMap?.[character?.class];
-  const cardBonus = getCardBonusByEffect(account?.cards, 'Max_Charge');
+  const cardBonus = getWorshipCardBonus(character, account, 'Max_Charge');
   const postOfficeBonus = getPostOfficeBonus(character?.postOffice, 'Crate_of_the_Creator', 1);
   const wizardTalentBonus = getTalentBonusIfActive(character?.activeBuffs, 'CHARGE_SYPHON', 'y');
   const stampBonus = getStampsBonusByEffect(account, 'Max_Charge', character);
@@ -98,7 +104,7 @@ export const getMaxCharge = (character: any, account: any) => {
 
 export const getChargeRate = (character: any, account: any) => {
   const skullSpeed = character?.tools?.[5]?.rawName !== 'Blank' ? character?.tools?.[5]?.Speed : 0;
-  const cardBonus = getCardBonusByEffect(account?.cards, 'Charge_Rate');
+  const cardBonus = getWorshipCardBonus(character, account, 'Charge_Rate');
   const stampBonus = getStampsBonusByEffect(account, 'Charge_Rate_per_Hour', character);
   const wizardTalentBonus = getTalentBonus(character?.flatTalents, 'NEARBY_OUTLET');
   const activeBubbleBonus = getActiveBubbleBonus(character?.equippedBubbles, 'CALL_ME_POPE', account)

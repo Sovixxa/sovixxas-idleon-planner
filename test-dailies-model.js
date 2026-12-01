@@ -32,6 +32,12 @@ assert.equal(get('trapping').ready,false);fixture.data.PldTraps_0[0][2]=3600;ass
 fixture.charNames.push('Missing');assert.equal(get('trapping').ready,undefined,'Missing character traps must not be treated as empty');fixture.charNames.pop();
 fixture.data.PldTraps_0=[null];assert.equal(get('trapping').ready,undefined,'Malformed traps must not be completed');
 assert.equal(get('merits').ready,false);fixture.data.TaskZZ1[2][8]=0;assert.equal(get('merits').ready,true);fixture.data.TaskZZ1[2][8]=null;assert.equal(get('merits').ready,undefined);
+fixture.extraData.currentWorld=7;
+fixture.data.TaskZZ1=Array.from({length:7},(_,i)=>Array(9).fill(i<4?1:0));
+assert.equal(get('merits').ready,false,'Placeholder boards in worlds 5–7 do not count');
+fixture.data.TaskZZ1[3][8]=0;
+assert.match(get('merits').detail,/W4\.$/);
+fixture.extraData.currentWorld=3;
 for(const slot of [15,16,31,35,56,80])opts[slot]=0;assert.equal(get('keys').ready,false);
 opts[16]=1;fixture.data.NPCdialogue_0.Dog_Bone=5;assert.notEqual(get('keys').ready,true);fixture.data.NPCdialogue_0.Dog_Bone=6;assert.equal(get('keys').ready,true);
 fixture.data.Guild=[[],[0,0,299],[1,0,1],[2,0,1],[7,0,300],[11,0,4],[3,0,20],[4,0,35],[5,0,250],[21,0,25]];opts[37]='Guild';
@@ -55,11 +61,30 @@ researchSave.data.Lv0_0[20]=90;researchRow=D.model(researchSave).find(x=>x.id===
 researchSave.data.Research[7][2]=0;assert.match(D.model(researchSave).find(x=>x.id==='research').autoHidden,/No attempts/);
 researchSave.data.Research[7][2]=12;researchSave.charNames.push('Missing');assert(!D.model(researchSave).find(x=>x.id==='research').autoHidden,'Partial roster must not claim all unlocked observations found');
 const low={extraData:{currentWorld:2},data:{Research:[[],[],[],[],[],[],[],[0,0,12]]}};assert.match(D.model(low).find(x=>x.id==='research').autoHidden,/World 7/);
+const dailySave={data:{OptLacc:Array(415).fill(null),Gaming:Array(13).fill(null),Menagerie:[Array(6).fill(null),[],Array(6).fill(null)],Spelunk:Array.from({length:19},()=>[])}};
+dailySave.data.OptLacc[414]=1;dailySave.data.Gaming[12]='_G';dailySave.data.Spelunk[18][18]=2;
+dailySave.data.Menagerie[2][5]=1;dailySave.data.Menagerie[0][5]=100;
+const homeDaily=id=>D.homeSummary(dailySave).find(row=>row.id===id);
+assert.equal(homeDaily('blueJelly').status,'100 ladles deposited');assert.equal(homeDaily('blueJelly').page,'blueJellyMeals');assert.equal(homeDaily('jewelCogs').status,'4 pulls left');
+assert.equal(homeDaily('blueJelly').shortcut,true);
+dailySave.data.Menagerie[2][5]=0;dailySave.data.Gaming[12]='_H';
+assert.equal(homeDaily('blueJelly').status,'Locked');assert.equal(homeDaily('jewelCogs').status,'Locked');
+assert.equal(homeDaily('blueJelly').shortcut,false);
+dailySave.data.Gaming[12]=null;assert.equal(homeDaily('jewelCogs').status,'1 pull used');
+assert.equal(D.homeSummary({}).find(row=>row.id==='blueJelly').status,'Save data unavailable');
 const examplePath=path.join(__dirname,'../example json.txt');
 if(fs.existsSync(examplePath)){
  const example=JSON.parse(fs.readFileSync(examplePath,'utf8').replace(/^\uFEFF/,'')),rows=D.model(example),find=id=>rows.find(x=>x.id===id);
  assert.match(find('research').autoHidden,/All 38/);for(const id of ['lore','jewelCogs','killroyWeekly','weeklyBattle','weeklyBattleDaily','tournament','petGems','raid','slush','mush','magmus','spiritlord'])assert(find(id).autoHidden,id);
  for(const id of ['keys','trapping','sailing','familiars','tinyCog','sneakingRolls'])assert(find(id).autoHidden,id);
  assert.match(find('guilds').status,/3 unfinished/);assert.match(find('guildWeekly').status,/3 unfinished/);assert.match(find('picnic').status,/10 characters/);assert.match(find('library').status,/624 books/);
+ const summary=Object.fromEntries(D.homeSummary(example).map(row=>[row.id,row.status]));
+ assert.equal(summary.lore,'0 reads left');assert.equal(summary.vials,'18 attempts left');assert.equal(summary.trapping,'0 / 88 traps ready');
+ assert.equal(summary.sailing,'0 stored chests');assert.equal(summary.freeCompanion,'Claim available');assert.equal(summary.picnic,'10 characters can start');
+ const grouped=D.homeSummary(example);
+ assert.deepEqual(['daily','collections','weekly'].map(group=>grouped.filter(row=>row.group===group).length),[18,10,6]);
+ assert.equal(summary.weeklyBattleDaily,'5 skulls reached');
+ assert.equal(summary.guilds,'3 unfinished tasks');assert.equal(summary.islandsDaily,'3 island collections waiting');
+ for(const row of grouped)assert(fs.existsSync(path.join(__dirname,'assets',row.icon)),row.icon);
  console.log('Workspace save regression: research eligibility and 13 other redundant tasks correctly filtered.');
 }

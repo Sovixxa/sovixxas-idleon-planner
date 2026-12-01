@@ -10,7 +10,7 @@ const registry=[
 ['The Hole','Justice Monument — Class EXP','add','justiceExp','Reward levels are amplified by Justice multiplier rewards, Cosmo and Fountain. The reward amplifier is NOT an independent total EXP multiplier.'],
 ['The Hole','Gloomie Expie','add','colonies','25 points per cleared colony once the schematic is built.'],
 ['The Hole','Sanctum of EXP','add','sanctums','40 points per sanctum once the schematic is built.'],
-['Dungeons','Flurbo Class EXP','add','dungeon','Base curve: 45 × level / (level + 100). Level 100 gives half its asymptotic strength.'],
+['Dungeons','Flurbo Class EXP','add','dungeon','The Flurbo shop caps at Lv 50 for +15 additive Class EXP points.'],
 ['Alchemy','Mimicraught vial','add','','Monster EXP vial bonus.'],
 ['Equipment','XP FROM MONSTERS','add','','All matching equipment bonuses join the main additive pool.'],
 ['Character','LUK + EXP talent','add','','LUK uses a different curve from 1,000 onward; its talent amplifier strengthens this component only.'],
@@ -89,7 +89,7 @@ function evaluateSources(state,engine,catalog){
  if(a.grind!=null)put('Grind Time',`Lv ${fmt(a.grind)} · +${fmt(engine.grind(a.grind))} base points`,'Before bubble amplifiers and character activation. Next 100 levels: +30 base points.');
  if(a.stamp!=null)put('Gud EXP Stamp',a.stamp===0?'Missing · Lv 0':`Lv ${fmt(a.stamp)} · +${fmt(engine.stamp(a.stamp))} base points`,'Before Lab, exaltation and other stamp amplifiers. Next 10 levels: +'+fmt(engine.stamp(a.stamp+10)-engine.stamp(a.stamp))+' base points.');
  if(a.vaultBonus!=null)put('Wicked Smart',`Lv ${fmt(a.vaultLevel)} · +${fmt(a.vaultBonus)} points`,'Includes saved Vault Mastery. Normal purchase cap: 500; bonus levels may exceed it.');
- if(a.dungeonBonus!=null)put('Flurbo Class EXP',`Lv ${fmt(a.dungeon)} · +${fmt(a.dungeonBonus)} points`,'Next 10 levels: +'+fmt(45*(a.dungeon+10)/(a.dungeon+110)-a.dungeonBonus)+' points.');
+ if(a.dungeonBonus!=null){const upgrade=engine.dungeonUpgrade(a.dungeon);put('Flurbo Class EXP',`Lv ${fmt(a.dungeon)} · +${fmt(a.dungeonBonus)} points`,upgrade?`Next ${upgrade.levels===1?'level':fmt(upgrade.levels)+' levels'} adds +${fmt(upgrade.delta)} points.`:'Lv 50 shop cap reached.');}
  if(a.activeLearning!=null)put('Active Learning',`Lv ${fmt(a.activeLearning)}${a.activeLearning>=100?' · normal purchase cap reached':''}`,'Level decoded. Effective active-kill bonus is not calculated here.');
  if(a.obstruction!=null)for(const [name,threshold,multi] of [['First Class EXP reward',31,1.2],['Second Class EXP reward',63,1.25]])put(name,a.obstruction>=threshold?`Unlocked · ×${multi}`:`Locked · obstruction ${a.obstruction}/${threshold}`,a.obstruction>=threshold?'Independent multiplier unlocked.':'Heavy time gate. Progress alongside immediate upgrades.');
  for(const [name,built,count,points] of [['Gloomie Expie',h.gloomieBuilt,h.colonies,25],['Sanctum of EXP',h.sanctumBuilt,h.sanctums,40]])if(built!=null&&count!=null)put(name,`+${fmt(built>0?count*points:0)} points · ${fmt(count)} clears`,built>0?`Next clear: +${points} points. Summon resources and difficulty still apply.`:`Schematic inactive. Building it would activate +${fmt(count*points)} points from saved clears.`);

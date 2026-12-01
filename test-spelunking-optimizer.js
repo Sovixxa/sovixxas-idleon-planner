@@ -22,6 +22,26 @@ rocks.levels[42]=10;assert.equal(M.amberChances(rocks).extra,.15/20);
 const capState={...s,levels:[...s.levels],elixirPreservation:20};capState.levels[26]=40;const refill=M.misc.find(x=>x.i===26),atCap=M.source(capState,refill);capState.levels[26]++;assert.equal(atCap,60);assert.equal(M.source(capState,refill),60);
 const tutorial={...s,tutorialStep:7};assert.equal(M.metric(tutorial,'power'),2);assert.equal(M.plan(tutorial,{goal:'power'}).steps.length,0);
 const deeper={...s,delveDepth:20,clearedDepths:10};assert(M.metric(deeper,'amber')>M.metric({...s,delveDepth:1,clearedDepths:0},'amber'));
+
+// Jobs All Done affects Amber only, and requires credited full clears.
+const jobsOnly={...rocks,levels:catalog.map(x=>Number(x[3])),amber:1e100,delveDepth:20};
+jobsOnly.levels[35]=10;
+const jobsOptions={mode:'now',steps:1};
+const tenClears={...jobsOnly,clearedDepths:10};
+assert.equal(M.jobsAllDoneMultiplier(jobsOnly),1);
+assert.equal(M.jobsAllDoneMultiplier(tenClears),2);
+assert.equal(M.amberAmount(tenClears),2*M.amberAmount(jobsOnly));
+assert.equal(M.metric(tenClears,'power'),M.metric(jobsOnly,'power'));
+for(const goal of ['amber','balanced']){
+ assert.equal(M.plan(jobsOnly,{...jobsOptions,goal}).steps.length,0);
+ const result=M.plan(jobsOnly,{...jobsOptions,goal,clearedDepths:10});
+ assert.deepEqual(result.steps.map(step=>step.i),[35]);
+ assert(Math.abs(result.amberGain-.05)<1e-12);
+ assert.equal(result.steps[0].powerGain,0);
+ assert.equal(result.powerGain,0);
+}
+assert.equal(M.plan(jobsOnly,{...jobsOptions,goal:'power',clearedDepths:10}).steps.length,0);
+
 // An otherwise eligible Supply Swap must be evaluated as an Amber purchase.
 const swapOnly={...rocks,levels:catalog.map(x=>Number(x[3])),amber:1e250};swapOnly.levels[67]=0;assert(M.plan(swapOnly,{goal:'amber',steps:1}).steps.some(x=>x.i===67));
 console.log('Expected Amber rolls, Supply Swap, shared preservation cap, run depth and tutorial lock pass.');

@@ -36,14 +36,15 @@ function build(account,characters,data,M,at){
  // Maximum bonus contributions, not upgrade levels. Summoning includes the paid pack.
  const maxima=[125,10,20,5,10,175,14*1.3*1.5*(1+(175+10+1+1+15+50)/100)];
  sources.forEach((source,index)=>{source.max=maxima[index];});
- const count=Number(account.accountOptions?.[55]),progress=Number(account.timeAway?.BookLib);
- const timerKnown=Number.isFinite(count)&&count>=0&&Number.isFinite(progress)&&progress>=0&&Number.isFinite(at);
- const speed=M.getTimeToNextBooks(timerKnown?count:0,account,characters,data);
+ const savedNumber=value=>value==null||typeof value==='boolean'||String(value).trim()===''||!Number.isFinite(Number(value))||Number(value)<0?null:Number(value);
+ const count=savedNumber(account.accountOptions?.[55]),progress=savedNumber(account.timeAway?.BookLib);
+ const timerKnown=count!==null&&progress!==null&&Number.isFinite(at);
+ const speed=M.getTimeToNextBooks(count??0,account,characters,data);
  const targets=timerKnown?[count+1,...[5,20,40,60].filter(n=>n!==count+1)]:[];
  const timers=targets.map(target=>{let seconds=target<=count?0:-progress;for(let n=count;n<target;n++)seconds+=M.getTimeToNextBooks(n,account,characters,data).value;return {target,label:target===count+1?'Next checkout':`${target} checkouts`,ready:target<=count,at:at+Math.max(0,seconds)*1000};});
  const subtotal=sources.reduce((n,s)=>n+s.value,0);
  const paid={owned,packValue,packPotential,withoutPack:Math.round(subtotal-packValue),withPack:Math.round(subtotal-packValue+packPotential),burningPurchases:purchases[113]||0};
- return {...range,characters:characterBooks(characters,data,range.maxBookLv),sources,paid,breakdown:M.getLibraryBreakdown?.(account),count:timerKnown?count:null,at,unlocked:Number(parse(data.Tower)?.[1])>0,automation:Number(parse(data.Tower)?.[8])>=5,timers,speed:speed.breakdown?.categories?.flatMap(c=>c.sources)||[]};
+ return {...range,characters:characterBooks(characters,data,range.maxBookLv),sources,paid,breakdown:M.getLibraryBreakdown?.(account),count,at,unlocked:Number(parse(data.Tower)?.[1])>0,automation:Number(parse(data.Tower)?.[8])>=5,timers,speed:speed.breakdown?.categories?.flatMap(c=>c.sources)||[]};
 }
 function calculate(raw,M=root.DashboardMath){
  raw=structuredClone(raw||{});const data=parse(raw.data)||raw;

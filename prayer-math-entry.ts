@@ -1,6 +1,8 @@
 import './vendor/idleon-toolbox/polyfills';
 export {getMenagerieAnalysis} from './menagerie-math';
 export {getShinyLoadoutData} from './shiny-loadout-math';
+export {getTournament} from './vendor/idleon-toolbox/parsers/world-7/tournament';
+export {getSailingVoyages} from './vendor/idleon-toolbox/parsers/world-5/sailing';
 export {growth} from './vendor/idleon-toolbox/utility/helpers';
 export {calcUpgradeVaultBonus} from './vendor/idleon-toolbox/parsers/misc/upgradeVault';
 import {parseData} from './vendor/idleon-toolbox/parsers/index';
@@ -30,10 +32,10 @@ export {getStampBonus,evaluateStamp} from './vendor/idleon-toolbox/parsers/world
 
 export {getPowerPerCycle,getPowerCap,calcCost,getRefineryCycleTimes,getSaltsBalance,getSaltMatsTimeLeft} from './vendor/idleon-toolbox/parsers/world-3/refinery';
 
-export {parseKitchens,getMealsBonusByEffectOrStat} from './vendor/idleon-toolbox/parsers/world-4/cooking';
+export {parseKitchens,getMealsBonusByEffectOrStat,getMealBonusBreakdowns} from './vendor/idleon-toolbox/parsers/world-4/cooking';
 
 export {getPrismaMulti} from './vendor/idleon-toolbox/parsers/class-specific/tesseract';
-export {getBubbleBonus,isPrismaBubble} from './vendor/idleon-toolbox/parsers/world-2/alchemy';
+export {getBubbleBonus,isPrismaBubble,getAlchemyLiquidContext} from './vendor/idleon-toolbox/parsers/world-2/alchemy';
 
 export {isCompanionBonusActive} from './vendor/idleon-toolbox/parsers/misc';
 
@@ -116,7 +118,7 @@ export {getResearchPlanningState} from './vendor/idleon-toolbox/parsers/world-7/
 export {items as stampItemCatalog} from './vendor/idleon-toolbox/data/website-data';
 
 export {getRespawnRate,getPlayerSpeedBonus,getPlayerFoodBonus} from './vendor/idleon-toolbox/parsers/character';
-export {getCookingEff} from './vendor/idleon-toolbox/parsers/world-4/cooking';
+export {getBaseCookingLadlesPerDay,getCookingEff} from './vendor/idleon-toolbox/parsers/world-4/cooking';
 export {getLabEfficiency} from './vendor/idleon-toolbox/parsers/world-4/lab';
 export {getSpelunkingEfficiency} from './vendor/idleon-toolbox/parsers/world-7/spelunking';
 export {getMultiKillBase,getMultiKillPerTier,getMultiKillTiers,getMultiKillDiminished} from './vendor/idleon-toolbox/parsers/damage';
@@ -140,6 +142,7 @@ export {calcShinyLvMulti} from './vendor/idleon-toolbox/parsers/world-4/breeding
 // Primary stats are rebuilt for AFK projections using the equipped loadout.
 export {getStatsFromGear} from './vendor/idleon-toolbox/parsers/items';
 export {getCapeVine} from './vendor/idleon-toolbox/parsers/world-4/capeVine';
+export {getWeeklyBoss,getTaskQuantity as getWeeklyBossTaskQuantity} from './vendor/idleon-toolbox/parsers/world-2/weeklyBosses';
 export {getObolsBonus} from './vendor/idleon-toolbox/parsers/obols';
 export {getStampsBonusByStat} from './vendor/idleon-toolbox/parsers/world-1/stamps';
 export {getCardBonusByEffect} from './vendor/idleon-toolbox/parsers/cards';
@@ -160,3 +163,13 @@ export {getEffectiveDamage} from './vendor/idleon-toolbox/parsers/misc/boneJoeCa
 export {mapMonsterCounts} from './vendor/idleon-toolbox/data/website-data';
 
 export {getMonsterHpTotal} from './vendor/idleon-toolbox/parsers/damage';
+export {getFarming} from './vendor/idleon-toolbox/parsers/world-6/farming';
+export {getChipsAndJewels} from './vendor/idleon-toolbox/parsers/world-4/cooking';
+export {getRequirementAmount} from './vendor/idleon-toolbox/parsers/world-4/lab';
+export {getEggCapacity,getEggIncubationSeconds} from './vendor/idleon-toolbox/parsers/world-4/breeding';
+export {getSneakingSnapshot} from './vendor/idleon-toolbox/parsers/character';
+export {getArmoryCostReduction,getArmorySlotCostMultiplier} from './vendor/idleon-toolbox/parsers/class-specific/royalGuardian';
+export {getJellyReward} from './vendor/idleon-toolbox/parsers/world-7/jellyRewards';
+export {getCharacterTaskProgress} from './vendor/idleon-toolbox/parsers/world-7/button';
+export {getGalleryBonusMulti,getPodiumsOwned,getLv2PodiumsOwned,getLv3PodiumsOwned,getLv4PodiumsOwned} from './vendor/idleon-toolbox/parsers/world-7/gallery';
+export {getWorldProduction,forecastForge,anvilProjection,worshipReward} from './world-production-math';

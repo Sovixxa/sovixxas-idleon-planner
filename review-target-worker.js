@@ -1,6 +1,6 @@
 'use strict';
 self.window=self;self.localStorage={getItem:()=>null};
-importScripts('connected-trace-runtime.js','connected-trace-engine.js','connected-primary-stats.js','combat-stat-model.js','stat-todo-model.js','world6-data.js','summoning-optimizer.js','fountain-data.js','fountain-optimizer.js','drop-target-sources.js','account-review.js','review-target-metrics.js','review-target-sources.js','review-target-model.js');
+importScripts('connected-trace-runtime.js','connected-trace-engine.js','connected-primary-stats.js','combat-stat-model.js','stat-todo-model.js','world6-data.js','summoning-optimizer.js','arcade-model.js','fountain-data.js','fountain-optimizer.js','drop-target-sources.js','account-review.js','review-target-metrics.js','review-target-sources.js','review-target-model.js');
 let session,route;
 function advanceRoute(id,results){const next=route.next(results);if(next.done){route=null;postMessage({id,result:next.value});}else postMessage({id,routeBatch:next.value});}
 self.onmessage=({data:q})=>{

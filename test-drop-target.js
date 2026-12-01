@@ -41,6 +41,15 @@ assert.throws(()=>c.DropTargetModel.plan(raw,0,NaN),/target/);
 const cove=structuredClone(raw);cove.data.CurrentMap_0=216;S.set(cove.data,['Holes',0,0],17);assert.throws(()=>c.DropTargetModel.plan(cove,0,143761),/Cove/);
 const dup=structuredClone(raw.data);S.set(dup,['EquipOrder_0',2,4],'FoodG13');S.set(dup,['EquipQTY_0',2,4],1);const dupState=S.foodState(parse(dup),0,dup,M);assert.equal(dupState.path[2],5,'Only the last matching golden-food slot counts');assert.equal(dupState.duplicates,2);
 const candidateNames=S.build(parsed,raw.data,0,M).candidates.map(c=>c.name);assert(candidateNames.includes('Mason Jar Stamp + refill Golden Cake'));
+for(const [level,next,payment] of [[99,100,'Gold Balls'],[100,101,'5 Royal Balls'],[101,102,'2 Omega Balls'],[102,null,null]]){
+ const arcadeSave=structuredClone(raw.data);
+ S.set(arcadeSave,['ArcadeUpg',27],level);
+ const arcadeParsed=parse(arcadeSave);
+ arcadeParsed.account.arcade.shop[27].active=true;
+ const arcadeCandidate=S.build(arcadeParsed,arcadeSave,0,M).candidates.find(candidate=>candidate.id==='ArcadeUpg:27');
+ if(next===null)assert.equal(arcadeCandidate,undefined);
+ else{assert.equal(arcadeCandidate.to,next);assert(arcadeCandidate.requirements.some(text=>text.includes(payment)));}
+}
 const capped=parse(raw.data);capped.account.cooking.meals.find(m=>m.index===64).level=capped.account.cooking.mealMaxLevel;
 const fullMealSave=structuredClone(raw.data);S.set(fullMealSave,['Meals',0,64],capped.account.cooking.mealMaxLevel);
 assert(!S.build(capped,fullMealSave,0,M).candidates.some(c=>c.path[0]==='Meals'),'Respect meal-level cap');

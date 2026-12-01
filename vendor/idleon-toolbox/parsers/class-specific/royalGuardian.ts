@@ -16,6 +16,7 @@ import { getAllMasterclassCostRedux, getAdviceFishBonus, isCompanionBonusActive 
 import { CLASSES, checkCharClass, getBestActiveCharacter, getHighestTalentAcrossCharacters } from '@parsers/talents';
 import { getSpelunkingBonus } from '@parsers/world-7/spelunking';
 import { getSushiBonus } from '@parsers/world-7/sushiStation';
+import { getJellyReward } from '@parsers/world-7/jellyRewards';
 import { getZenithBonus } from '@parsers/world-1/statues';
 import { getArcadeBonus } from '@parsers/world-2/arcade';
 import { getHatRackBonus } from '@parsers/world-3/hatRack';
@@ -77,6 +78,10 @@ export const OUTPOST_RANK_NAMES = ['Trade', 'Intel', 'Command', 'Military', 'Pur
 export const ROYAL_UNIT_NAMES = ['Worker', 'Trader', 'Guard', 'Surveyor'];
 const UNIT_CHAR_OFFSET = 2;
 const UNIT_SLOTS_MAX = 9;
+const BARRACKS_SLOT_LEVELS = 6;
+const getBarracksSlots = (level: number) => 1 + Math.min(BARRACKS_SLOT_LEVELS, level);
+const getBarracksResourceMultiplier = (level: number) =>
+  Math.min(5, 1 + 10 * Math.max(0, Math.round(level - BARRACKS_SLOT_LEVELS)) / 100);
 
 // game: the "Upgrade Outpost" panel draws these three in this order, priced by "OutpostCost".
 export const OUTPOST_UPGRADE_NAMES = ['Expanded Barracks', 'Advanced Logistics', 'Greater Education'];
@@ -816,7 +821,7 @@ export const getRoyalGuardian = (idleonData: IdleonData, account: Account, chara
       unlocked: slot >= 0 && slot < unlockedSlots,
       maxed: maxLevel < 999 && level >= maxLevel,
       slot,
-      cost: getArmoryUpgradeCost(slot, slotToId, armoryLevels, costReduction),
+      cost: getArmoryUpgradeCost(slot, slotToId, armoryLevels, costReduction, jellyReward(11), jellyReward(26)),
       costResourceIndex,
       costResourceRawName: costResourceIndex >= 0 ? `RGres${costResourceIndex}` : '',
       description: applyBonusTokens(entry?.description, bonus, resolveArmoryDollarToken(index))
@@ -1050,7 +1055,7 @@ export const getRoyalGuardian = (idleonData: IdleonData, account: Account, chara
     const packed = `${mapRaw?.[11] ?? ''}`;
     const units = Array.from({ length: UNIT_SLOTS_MAX },
       (_, slot) => Math.round(toNum(packed.charAt(slot)) - UNIT_CHAR_OFFSET));
-    const slotCount = Math.min(6, 1 + expandedBarracks); // game: "OutpostUnitSlots"
+    const slotCount = getBarracksSlots(expandedBarracks); // game: "OutpostUnitSlots"
     const unitSlots = units.slice(0, slotCount);
     const unitCounts = ROYAL_UNIT_NAMES.map((_, type) =>
       units.filter((unit) => unit === type).length + passiveUnits[type]);
@@ -1069,14 +1074,14 @@ export const getRoyalGuardian = (idleonData: IdleonData, account: Account, chara
     const ptsLeft = Math.round(ptsTotal - ptsSpent);
 
     // game: "OutpostResourceRate" - the per-outpost half. OutpostLV_Bonuses(1,0) is a flat 5% per
-    // Advanced Logistics level; the Expanded Barracks multiplier only starts at level 6, caps at 5x.
+    // Advanced Logistics level; Expanded Barracks scales collection after its six slot upgrades.
     const resourceRate = globalResourceRate
       * (1 + ((200 + armoryBonus(1)) * (outpost.purified ? 1 : 0)) / 100)
       * (1 + (200 * (1 + armoryBonus(43) / 100) * supports) / 100)
       * (1 + (5 * advancedLogistics) / 100)
       * (1 + (ranks[2] * armoryBonus(73)) / 100)
       * (1 + (unitSpecEffect[0] * unitCounts[0]) / 100)
-      * Math.min(5, 1 + (10 * Math.max(0, Math.round(expandedBarracks - 5))) / 100);
+      * getBarracksResourceMultiplier(expandedBarracks);
 
     // game: "OutpostRange" - OutpostLV_Bonuses(1,1) is 250 against a soft L/(L+100) curve.
     const range = Math.floor(Math.min(999, 80
@@ -1141,11 +1146,11 @@ export const getRoyalGuardian = (idleonData: IdleonData, account: Account, chara
     const upgrades = OUTPOST_UPGRADE_NAMES.map((name, index) => {
       const level = levels[index];
       const cost = OUTPOST_UPGRADE_COSTS[index];
-      const barracksMulti = Math.min(5, 1 + (10 * Math.max(0, Math.round(level - 5))) / 100);
+      const barracksMulti = getBarracksResourceMultiplier(level);
       const effects = [
         [
           { value: `${Math.round(100 * barracksMulti) / 100}x`, label: 'Resource Collection Rate' },
-          { value: `${Math.min(6, 1 + level)}`, label: 'unit slots' }
+          { value: `${getBarracksSlots(level)}`, label: 'unit slots' }
         ],
         [
           { value: `+${Math.round(5 * level)}%`, label: 'Resource Collection Rate' },
@@ -1379,7 +1384,15 @@ export const getSpareWorkers = (outpost: Outpost, horizonHours: number, workerBo
   return Math.max(0, Math.min(slotWorkers, totalWorkers - minWorkers));
 };
 
-export const getArmoryUpgradeCost = (slot: number, slotToId: number[], armoryLevels: any[], costReduction: number): number => {
+export const getArmorySlotCostMultiplier = (slot: number, slotToId: number[], jelly11: number, jelly26: number): number => {
+  // The native lookup finds the shelf holding the *slot number* as an upgrade ID.
+  const shelf = slotToId.indexOf(slot);
+  const first = Math.max(0, Math.ceil((5 - shelf) / 5)) * jelly11;
+  const second = Math.max(0, Math.ceil((10 - shelf) / 10)) * jelly26;
+  return 1 / (1 + (first + second) / 100);
+};
+
+export const getArmoryUpgradeCost = (slot: number, slotToId: number[], armoryLevels: any[], costReduction: number, jelly11 = 0, jelly26 = 0): number => {
   if (slot < 0) return 0;
   const id = toNum(slotToId?.[slot]);
   if (toNum(armoryLevels?.[46]) < 3 && id === 46) return 2;
@@ -1388,6 +1401,7 @@ export const getArmoryUpgradeCost = (slot: number, slotToId: number[], armoryLev
   return 25 * costReduction
     * Math.pow(1.24, slot)
     * (3 + 5 * slot)
+    * getArmorySlotCostMultiplier(slot, slotToId, jelly11, jelly26)
     * toNum(upgrade?.baseCost)
     * Math.pow(toNum(upgrade?.costScaling), toNum(armoryLevels?.[id]));
 };
@@ -1479,7 +1493,7 @@ export const getOptimizedArmoryUpgrades = (character: any, account: Account, cat
       const armoryLevels: number[] = [];
       (upgrades ?? []).forEach((u: any) => { armoryLevels[u.index] = u.level; });
       const costReduction = getArmoryCostReduction(account, forceLegendTalent);
-      return getArmoryUpgradeCost(upgrade.slot, slotToId, armoryLevels, costReduction);
+      return getArmoryUpgradeCost(upgrade.slot, slotToId, armoryLevels, costReduction, getJellyReward(account, 11), getJellyReward(account, 26));
     },
     updateResourcesAfterUpgrade: (resources: any, upgrade: any, resourceNames: any, cost: any) => {
       if (resources[upgrade.costResourceIndex] !== undefined) resources[upgrade.costResourceIndex] -= cost;

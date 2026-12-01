@@ -29,7 +29,7 @@ const getShopItems = (seed: number): { shopItems: any[]; extraSeed: number } => 
   let secondRng = new LavaRand(Math.round(seed + 72));
   let secondRandom = Math.max(0, Math.min((weeklyBossesShop as any[][])[0].length - 1, Math.floor(secondRng.rand() * (weeklyBossesShop as any[][])[0].length)));
   let l = 0;
-  while (firstRandom === secondRandom && l < 100) {
+  while (firstRandom === secondRandom) {
     l += 1;
     secondRng = new LavaRand(seed + l);
     secondRandom = Math.max(0, Math.min((weeklyBossesShop as any[][])[0].length - 1, Math.floor(secondRng.rand() * (weeklyBossesShop as any[][])[0].length)));
@@ -39,7 +39,7 @@ const getShopItems = (seed: number): { shopItems: any[]; extraSeed: number } => 
   let fourthRng = new LavaRand(Math.round(seed + 20));
   let fourthRandom = Math.max(0, Math.min((weeklyBossesShop as any[][])[1].length - 1, Math.floor(fourthRng.rand() * (weeklyBossesShop as any[][])[1].length)));
   let k = 0;
-  while (thirdRandom === fourthRandom && k < 710) {
+  while (thirdRandom === fourthRandom) {
     k += 71;
     fourthRng = new LavaRand(seed + k);
     fourthRandom = Math.max(0, Math.min((weeklyBossesShop as any[][])[1].length - 1, Math.floor(fourthRng.rand() * (weeklyBossesShop as any[][])[1].length)));
@@ -65,7 +65,7 @@ export const getWeeklyBoss = (account: Account, weeks: number = 10) => {
       ...weeklyBossesTasks?.[taskIndex],
       taskIndex
     }));
-    const { bossName } = weeklyBosses?.[bossId] || {};
+    const { bossName, x4: baseHp, x5: hpGrowth } = weeklyBosses[bossId];
     let currentSeed = extraSeed;
     let triplets: any[] = [], accumulator: number[] = [];
     for (let j = 0; j < 15; j++) {
@@ -75,12 +75,10 @@ export const getWeeklyBoss = (account: Account, weeks: number = 10) => {
         let anotherRng = new LavaRand(random + currentSeed);
         let anotherRandom = Math.max(0, Math.min(weeklyBossesActions?.length - 1, Math.floor(anotherRng.rand() * weeklyBossesActions?.length)));
         if (accumulator.includes(anotherRandom)) {
-          let l = 0;
-          while (accumulator.includes(anotherRandom) && l < 100) {
+          while (accumulator.includes(anotherRandom)) {
             currentSeed += 1e3;
             anotherRng = new LavaRand(random + currentSeed);
             anotherRandom = Math.max(0, Math.min(weeklyBossesActions?.length - 1, Math.floor(anotherRng.rand() * weeklyBossesActions?.length)));
-            l++;
           }
         }
         triplet.push(anotherRandom);
@@ -94,10 +92,10 @@ export const getWeeklyBoss = (account: Account, weeks: number = 10) => {
     }
     const dateInMs = Math.floor((seed + i) * 604800 * 1000);
     triplets = triplets.map((triplet: number[], index: number) => ({
-      actions: triplet.map((index: number) => weeklyBossesActions?.[index]),
+      actions: triplet.map((actionId: number) => ({ ...weeklyBossesActions[actionId], actionId })),
       task: tasks?.[index]
     }));
-    weeklyBossesList.push({ bossName, shopItems, triplets, date: new Date(dateInMs) });
+    weeklyBossesList.push({ bossId, bossName, baseHp, hpGrowth, shopItems, triplets, date: new Date(dateInMs) });
   }
   return weeklyBossesList;
 }
@@ -105,7 +103,6 @@ export const getWeeklyBoss = (account: Account, weeks: number = 10) => {
 export const getTaskQuantity = (turn: number, bossId: number, account: Account, characters: any[]): number => {
   if (turn >= characters?.length) return 0;
   const character = characters?.[turn];
-  const playerInfo: any = getMaxDamage(character, characters, account);
   if (bossId === 0) return character?.skillsInfo?.mining?.level;
   if (bossId === 1) return character?.skillsInfo?.fishing?.level;
   if (bossId === 2) return character?.skillsInfo?.chopping?.level;
@@ -138,7 +135,7 @@ export const getTaskQuantity = (turn: number, bossId: number, account: Account, 
         : bossId === 21
           ? Math.ceil(lavaLog(character?.kills?.[205]))
           : bossId === 22
-            ? Math.ceil(lavaLog(playerInfo?.maxDamage))
+            ? Math.ceil(lavaLog(getMaxDamage(character, characters, account)?.maxDamage))
             : bossId === 23
               ? Math.ceil(lavaLog(character?.kills?.[158]))
               : 0;

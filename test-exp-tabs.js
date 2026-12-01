@@ -25,3 +25,7 @@ assert.match(more['Weekly boss EXP'].value,/150 points/);
 assert.match(more['Cooking Class EXP meal'].value,/Inactive/);
 for(const [level,points] of [[9,150],[10,100],[29,100],[30,50],[49,50],[50,0]])assert.match(X.evaluateSources({rawData:{Lv0_0:[level]}},engine,catalog)['Early character catch-up'].note,new RegExp('\\+'+points+' points'));
 console.log('Additional EXP sources: Salt Lick, Arcade 101, weekly cap and character thresholds OK');
+for(const [level,note] of [[47,/Next 3 levels/],[49,/Next level/],[50,/shop cap reached/]]){
+ const flurboState={rawData:{DungUpg:[[],[],[],[],[],[0,0,level]]}};
+ assert.match(X.evaluateSources(flurboState,engine,catalog)['Flurbo Class EXP'].note,note);
+}

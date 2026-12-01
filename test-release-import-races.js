@@ -1,2 +1,94 @@
-const fs=require('fs'),path=require('path'),{chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');const root=path.join(__dirname,'dist'),assert=require('node:assert/strict');
-(async()=>{const browser=await chromium.launch();try{const page=await browser.newPage();let release;const gate=new Promise(r=>release=r);let delayed=false;await page.route('**/*',async route=>{const u=new URL(route.request().url());if(u.hostname!=='localhost')return route.abort();if(u.pathname.startsWith('/__'))return route.fulfill({body:'{}',contentType:'application/json'});if(u.pathname==='/beanstalk-engine.js'){delayed=true;await gate;}const f=path.join(root,u.pathname==='/'?'index.html':u.pathname);return fs.existsSync(f)?route.fulfill({body:fs.readFileSync(f),contentType:({'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png'})[path.extname(f)]||'application/octet-stream'}):route.fulfill({status:404,body:''});});await page.goto('http://localhost:7340/');const fixture=JSON.stringify({Research:Array.from({length:19},()=>[])});await page.locator('#changeJsonBtn').click();await page.locator('#jsonInput').fill(fixture);await page.locator('#parseBtn').click();const deadline=Date.now()+30000;while(!delayed){assert(Date.now()<deadline,'Engine request did not start');await new Promise(r=>setTimeout(r,10));}await page.locator('#fileInput').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{invalid')});await page.waitForTimeout(100);release();await page.waitForFunction(()=>window.PlannerFeatures.engineReady());await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));const result=await page.evaluate(()=>({input:document.querySelector('#jsonInput').value,error:document.querySelector('#error').textContent,imported:document.querySelector('#inputPanel').classList.contains('hidden'),disabled:document.querySelector('#parseBtn').disabled}));assert.equal(result.input,'{invalid');assert(result.error);assert.equal(result.imported,false);assert.equal(result.disabled,false);console.log('A newer invalid file supersedes an older pending import without losing the newer draft.');}finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const root=process.env.PLANNER_TEST_SOURCE==='1'?__dirname:path.join(__dirname,'dist');
+const origin='http://localhost:7340';
+const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.json':'application/json'};
+const savedAt=Math.floor(Date.now()/1000)-86400;
+const fixture=name=>JSON.stringify({charNames:[name],data:{
+  Research:Array.from({length:19},()=>[]),Lv0_0:[100],AFKtarget_0:'nothing',
+  TimeAway:JSON.stringify({GlobalTime:savedAt,Player:savedAt-2700}),PTimeAway_0:(savedAt-3600)/1000,
+}});
+
+(async()=>{
+  const browser=await chromium.launch();
+  try{
+    const page=await browser.newPage();
+    let releaseEngine;
+    const engineGate=new Promise(resolve=>{releaseEngine=resolve;});
+    await page.route('**/*',async route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!==origin)return route.abort();
+      if(url.pathname.startsWith('/__'))return route.fulfill({body:'{}',contentType:'application/json'});
+      if(url.pathname==='/beanstalk-engine.js')await engineGate;
+      const file=path.join(root,url.pathname==='/'?'index.html':url.pathname);
+      if(!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:''});
+      return route.fulfill({body:fs.readFileSync(file),contentType:mime[path.extname(file)]||'application/octet-stream'});
+    });
+    await page.addInitScript(()=>{
+      const read=File.prototype.text;
+      window.pendingFileReads=new Map();
+      File.prototype.text=function(){
+        if(!this.name.startsWith('slow-'))return read.call(this);
+        return new Promise(resolve=>{
+          window.pendingFileReads.set(this.name,async()=>{
+            window.pendingFileReads.delete(this.name);
+            resolve(await read.call(this));
+          });
+        });
+      };
+    });
+    await page.goto(origin+'/');
+    const json=page.locator('#jsonInput'),parse=page.locator('#parseBtn'),file=page.locator('#fileInput');
+    const setFile=(name,text)=>file.setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(text)});
+    const holdFile=async name=>{
+      await setFile(name,fixture('Old file'));
+      await page.waitForFunction(name=>window.pendingFileReads.has(name),name);
+    };
+    const finishFile=async name=>{
+      await page.evaluate(async name=>{
+        await window.pendingFileReads.get(name)();
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      },name);
+    };
+    await page.locator('#changeJsonBtn').click();
+    await json.fill(fixture('Old pasted save'));
+    const engineRequested=page.waitForRequest(request=>new URL(request.url()).pathname==='/beanstalk-engine.js');
+    await parse.click();
+    await engineRequested;
+    await setFile('invalid.json','{invalid');
+    await page.locator('#error').waitFor();
+    releaseEngine();
+    await page.waitForFunction(()=>window.PlannerFeatures.engineReady());
+    assert.equal(await json.inputValue(),'{invalid');
+    assert(await json.isVisible());
+    assert(await parse.isEnabled());
+
+    await holdFile('slow-overwrite.json');
+    await setFile('newer.json',fixture('Newer file'));
+    await page.locator('#characterDashboard').getByText('Newer file',{exact:true}).waitFor();
+    assert.equal(await page.locator('.character-timer strong').innerText(),'1.0h');
+    assert.match(await page.locator('#qolFreshness').innerText(),/^Save age:/);
+    await finishFile('slow-overwrite.json');
+    assert(await page.locator('#characterDashboard').getByText('Newer file',{exact:true}).isVisible());
+    assert.equal(await json.inputValue(),'');
+
+    await page.locator('#changeJsonBtn').click();
+    await holdFile('slow-clear.json');
+    await page.locator('#clearBtn').click();
+    await finishFile('slow-clear.json');
+    assert(await json.isVisible());
+    assert.equal(await json.inputValue(),'');
+    assert.equal(await page.locator('#qolFreshness').innerText(),'No save loaded');
+
+    await holdFile('slow-paste.json');
+    const draft=fixture('New pasted draft');
+    await json.fill(draft);
+    await finishFile('slow-paste.json');
+    assert.equal(await json.inputValue(),draft);
+    assert(await json.isVisible());
+    await parse.click();
+    await page.locator('#characterDashboard').getByText('New pasted draft',{exact:true}).waitFor();
+    console.log('Import ordering: engine delay, newer file, Clear, and newer pasted draft pass.');
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

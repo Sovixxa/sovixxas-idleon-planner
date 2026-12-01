@@ -325,6 +325,10 @@ local modifications are documented in `vendor/idleon-toolbox/README.md`.
 
 Run `npm ci`, then `npx playwright install chromium` to install the locked build and browser-test dependencies. The local server itself still uses only Node. Run `npm run build` followed by `npm run test:release` before deploying. GitHub Pages runs those checks before uploading the built site and checks the deployed HTML afterward. The release checks use synthetic data and need no private account export or game client.
 
+Misc → Creator Feed and the Home video list share the IdleOn uploads from the public YouTube sources in `creator-feed.json`. The updater uses curated IdleOn playlists and explicit IdleOn titles or hashtags. With Python 3 installed, the local server checks for new videos when it starts and every six hours while it runs. The Pages workflow is configured to refresh on deployment and every six hours.
+
+The feed keeps the last available uploads if a source is unavailable. The local server uses the bundled snapshot whenever its refresh cache is unavailable. Run `python scripts/refresh-creator-feed.py` to update the bundled snapshot manually.
+
 Production loads a small versioned JS/CSS shell on Home and Credits. A shared calculator JS/CSS bundle loads when a tool is opened or a save is imported, with retry UI on failure. The account engine and its cache load on the first valid import or cloud connection. Calculators currently share one deferred bundle; they are not yet split by world. Workers and lazy resources share the release version. Stamp formula data and images are checked in; refresh the formula data when upgrading the bundled account engine.
 
 The broader local regression suite uses the private `../example json.txt` fixture, and some game-client parity checks use `IDLEON_CLIENT_PATH`. Keep those private files outside the published build. Run `node audit-all-tests.cjs` for the normal suite. Run `npm run test:scenarios` separately for the exhaustive eight-shard scenario audit; `AUDIT_JOBS` controls concurrency. It is intentionally excluded from the normal per-test timeout.

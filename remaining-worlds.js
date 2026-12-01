@@ -22,7 +22,14 @@ function statueBoostStatus(data,account={}){
  const grades=parse(data.StuG??data.StatueG);
  if(Array.isArray(grades))for(const [name,tier] of [['Onyx statues',2],['Zenith statue tier',3]]){const count=grades.filter(v=>knownStatue(v)!=null&&Number(v)>=tier).length,complete=(root.REMAINING_CATALOG?.StatueInfo||[]).every((_,i)=>knownStatue(grades[i])!=null);set(name,count?'owned':complete?'missing':'unknown',`${count} recorded at this tier or higher; applies per statue`);}
  const chars=root.CharacterTalents?.model?.(data,account,root.TALENT_CATALOG)||[];
- if(chars.length){const active=chars.flatMap(c=>c.loadouts[c.active]||[]),complete=chars.every(c=>parse(data['SL_'+c.id])!=null);for(const [name,re] of [['Voidwalker statue talent',/voodoo statufication/i],['Statue Metallurgy',/statue metallurgy/i]]){const found=active.filter(x=>re.test(x.name));set(name,found.length?'owned':complete?'missing':'unknown',found.length?`Lv ${Math.max(...found.map(x=>x.level))} in a saved active preset; character conditions still apply`:'No level recorded in saved active presets');}}
+ if(chars.length){
+  const learned=chars.flatMap(c=>c.loadouts[c.active]||[]).filter(talent=>talent.level>0);
+  const complete=chars.every(c=>parse(data['SL_'+c.id])!=null);
+  for(const [name,re] of [['Voidwalker statue talent',/voodoo statufication/i],['Statue Metallurgy',/statue metallurgy/i]]){
+   const level=learned.reduce((best,talent)=>re.test(talent.name)?Math.max(best,talent.level):best,0);
+   set(name,level>0?'owned':complete?'missing':'unknown',level>0?`Lv ${level} in a saved active preset; character conditions still apply`:'No level recorded in saved active presets');
+  }
+ }
  const spelunk=parse(data.Spelunk),hardhat=root.WORLD7_CATALOG?.SpelunkUpg?.findIndex(x=>x[0]==='Grey_Hardhat');
  if(hardhat>=0){const level=knownStatue(parse(spelunk?.[5])?.[hardhat]);if(level!=null)set('Grey Hardhat',level>0?'owned':'missing',`Lv ${fmt(level)}`);}
  const artifact=root.WORLD5_CATALOG?.ArtifactInfo?.findIndex(x=>/Onyx_Lantern/i.test(x[0]));
@@ -60,6 +67,38 @@ function printer(data,account={}){
  for(let id=0;id<Math.ceil(Math.max(0,p.length-5)/14);id++){const block=p.slice(5+id*14,5+(id+1)*14);characters.push({id,name:account.charNames?.[id]||`Character ${id+1}`,slots:[...pairs(block.slice(0,10)),...pairs(extra.slice(id*10,(id+1)*10)),...pairs(block.slice(10,14),true)]});}
  return{available:p.length>5,characters,main:characters.flatMap(c=>c.slots.filter(s=>s.active)),extra:[]};
 }
+const printerOutputCache=new WeakMap();
+async function loadPrinterOutput(host,data,account){
+ const fields=[...host.querySelectorAll('[data-printer-output]')];
+ if(!fields.length||!fields[0].isConnected)return;
+ let pending=printerOutputCache.get(data);
+ if(!pending){
+  pending=new Promise(resolve=>{
+   let worker;
+   const finish=outputs=>{
+    worker?.terminate();
+    root.clearTimeout(timer);
+    resolve(outputs);
+   };
+   const timer=root.setTimeout(()=>finish(null),30000);
+   try{
+    worker=new root.Worker('printer-output-worker.js');
+    worker.onmessage=({data:result})=>finish(result.outputs);
+    worker.onerror=()=>finish(null);
+    worker.postMessage({...account,data});
+   }catch{finish(null);}
+  });
+  printerOutputCache.set(data,pending);
+  pending.then(outputs=>{if(!outputs)printerOutputCache.delete(data);});
+ }
+ const outputs=await pending;
+ for(const field of fields){
+  if(!field.isConnected)continue;
+  const [character,slot]=field.dataset.printerOutput.split(':');
+  const rate=outputs?.[character]?.[slot];
+  field.textContent=rate==null?'Output estimate unavailable':`${fmt(rate)} gross / hr`;
+ }
+}
 function hole(data,c=root.REMAINING_CATALOG){const h=parse(data.Holes)||[],levels=h[0]||[],villagerNames=['Explorer','Engineer','Conjuror','Measurer','Librarian','Elder'];const villagers=villagerNames.map((name,id)=>({id,name,level:num(levels[id]),exp:num(h[1]?.[id]),resource:num(h[2]?.[id])}));const buildings=(c.HolesBuildings||[]).map((r,id)=>({id,name:pretty(r[0]),description:pretty(r[5]),owned:num(h[7]?.[id])>0,level:num(h[7]?.[id])}));return{available:Array.isArray(h)&&h.length>0,villagers,buildings};}
 function savedField(data,account,names){for(const source of [data,account,account?.data,account?.rawData,account?.account,account?.account?.data])for(const name of names)if(source?.[name]!=null)return parse(source[name]);return null;}
 const coveNames=['Opal Find','Slop Drop','Reslime','Droplier','Killionaire','Insta-Ribbon','Big Hit Multikill','Active Drops','Sleepy Drops','One Big Blue','Blue Collector','Researchy','Droplier+','Sleepy Drops+','Cavernicus','Multikill','One Big Purp','Slop Drop+','Rich Get Rich','DeEmGe','Grandioso','Slop Drop++','Purp Collector','IDK Broh'];
@@ -81,7 +120,18 @@ else if(kind==='obols'){const b=m.boards[selection.obols]||m.boards[0],coords=ob
 
 else if(kind==='prayers'){summary=`${m.rows.filter(x=>x.equipped.length).length} equipped account-wide`;body=grid(m.rows,x=>`<img src="${x.icon}" data-image-fallback="hide" alt=""><span>${x.equipped.length?`Equipped: ${esc(x.equipped.join(', '))}`:'Not equipped'}</span><strong>${esc(x.name)}</strong><small>${esc(x.positive)} · Tradeoff: ${esc(x.negative)}</small>`);}
 else if(kind==='refinery'){summary=`${m.slots.filter(x=>x.rank).length} salts active`;body=grid(m.slots,x=>`<img src="${x.icon}" data-image-fallback="hide" alt=""><span>Rank ${fmt(x.rank)} · ${fmt(x.stored)} stored</span><strong>${esc(pretty(x.output))}</strong><small>${x.inputs.map(i=>`${fmt(i.qty)} ${pretty(i.item)}`).join(' · ')}</small>`);}
-else if(kind==='printer'){summary=`${m.main.length} active print slots`;body=`<p class="muted">Saved base sample amounts; final output multipliers are not included.</p>${m.characters.map(c=>`<section class="printer-character"><h3>${esc(c.name)}</h3>${grid(c.slots,x=>`<img src="${x.icon}" data-image-fallback="hide" alt=""><strong>${esc(x.name)}</strong><small>${fmt(x.rate)} base / hr</small><span class="printer-slot-state">${x.active?'Printing':'Stored sample'}</span>`)}</section>`).join('')}`;}
+else if(kind==='printer'){
+ summary=`${m.main.length} active print slots`;
+ body=(m.main.length?'<p class="muted">Gross output estimates are before storage caps and atom conversion.</p>':'')+m.characters.map(c=>{
+  let activeSlot=0;
+  return `<section class="printer-character"><h3>${esc(c.name)}</h3>${grid(c.slots,x=>`<img src="${x.icon}" data-image-fallback="hide" alt=""><strong>${esc(x.name)}</strong><small>${fmt(x.rate)} base / hr</small>${x.active?`<small data-printer-output="${c.id}:${activeSlot++}"></small>`:''}<span class="printer-slot-state">${x.active?'Printing':'Stored sample'}</span>`)}</section>`;
+ }).join('');
+ const outputRequest=Symbol();
+ host.printerOutputRequest=outputRequest;
+ if(m.main.length&&typeof root.Worker==='function')root.queueMicrotask(()=>{
+  if(host.printerOutputRequest===outputRequest)loadPrinterOutput(host,data,account);
+ });
+}
 else if(kind==='holeFloors'){summary=`${Math.min(18,m.explorerLevel)} / 18 floors unlocked`;body=`<div class="hole-floor-path">${m.floors.map(x=>`<article class="hole-floor-card${x.unlocked?' unlocked':' locked'}"><div class="hole-floor-image"><img src="${x.icon}" data-image-fallback="hide" alt=""></div><span>Floor ${String(x.id).padStart(2,'0')}</span><strong>${esc(x.name)}</strong><small>${x.unlocked?'Unlocked':`Requires Explorer Lv ${x.id}`}</small><p>${esc(x.description)}</p></article>`).join('')}</div>`;}
 else if(kind==='holeCove'){const order=[0,2,4,6,8,10,1,3,5,7,9,11],panel=(title,offset,tone,shapeOffset)=>`<section class="cove-panel ${tone}"><header><h3>${title}</h3><span>${tone==='gooey'?'Crystal':'Jeweled'} upgrades</span></header><div class="cove-upgrade-grid">${order.map(id=>{const x=m.upgrades[offset+id];return`<button type="button" class="cove-upgrade-card${x.level?'':' is-missing'}" data-hole-late="${x.id}"><span><strong>${esc(x.name)}</strong><small>Lv ${fmt(x.level)}</small></span><em>${esc(x.description)}</em></button>`;}).join('')}</div><div class="cove-shape-strip">${m.shapeRows.slice(shapeOffset,shapeOffset+6).map(x=>`<button type="button" data-hole-late="${x.id}"><img src="${x.icon}" alt=""><span><small>You have</small><strong>${fmt(x.count)}</strong></span></button>`).join('')}</div></section>`;summary=`${m.shapeRows.filter(x=>x.count>0).length} / ${m.shapeRows.length} shapes · ${m.upgrades.reduce((a,x)=>a+x.level,0)} upgrade levels`;body=`${!m.unlocked?`<p class="collection-note">Cavern 18 unlocks at Explorer Lv 18. Current Explorer level: ${fmt(m.explorerLevel)}.</p>`:''}<div class="cove-status"><span>Crystal Glunko Cove</span><strong>${fmt(m.shapeRows.reduce((a,x)=>a+x.count,0))} total shapes</strong></div>${panel('Gooey Upgrades',0,'gooey',0)}${panel('Quartz Upgrades',12,'quartz',6)}<section id="holeBonusDetail" class="exp-card upgrade-detail detail-dismissed" aria-live="polite"></section>`;}
 else if(kind==='holeTrench'){summary=`Depth ${fmt(m.depth)}`;body=`${!m.unlocked?`<p class="collection-note">Cavern 17 unlocks at Explorer Lv 17. Current Explorer level: ${fmt(m.explorerLevel)}.</p>`:''}<div class="hole-bonus-grid">${m.items.map(x=>`<button type="button" class="hole-bonus-tile${m.unlocked?'':' is-missing'}" data-hole-late="${x.id}"><span class="hole-bonus-art fallback">↧</span><small>Depth ${fmt(m.depth)}</small><strong>${esc(x.name)}</strong></button>`).join('')}</div><section id="holeBonusDetail" class="exp-card upgrade-detail detail-dismissed" aria-live="polite"></section>`;}

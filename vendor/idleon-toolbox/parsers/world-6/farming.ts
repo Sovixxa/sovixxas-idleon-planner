@@ -60,7 +60,8 @@ const parseFarming = (rawFarmingUpgrades: any, rawFarmingPlot: any, rawFarmingCr
     const t = Math.floor(index / 8);
     const i = index % 8;
     const marketCostReduction = t === 1 ? cheaperNightMarket : cheaperDayMarket;
-    const calculatedCost = emperorCostCalc * cost * Math.pow(costExponent, level) * marketCostReduction;
+    const rawCost = emperorCostCalc * cost * Math.pow(costExponent, level) * marketCostReduction;
+    const calculatedCost = rawCost < 1e8 ? Math.floor(rawCost) : rawCost;
     const isHardCapped = i === 0 || (t === 1 && i === 5);
     const effectiveMaxLvl = isHardCapped
       ? Math.floor(maxLvl)
@@ -597,6 +598,7 @@ export const updateFarming = (characters: any, account: any) => {
 }
 
 const getLandRankExpBreakdown = (account: any, characters: any) => {
+  const menagerieBonus = getMenagerieBonus(account, 19);
   const talentBonus = getHighestTalentAcrossCharacters(characters, 'AGRICULTURAL_\'PRECIATION', getBestActiveCharacter(characters)) ?? 0;
   const marketBonus = getMarketBonus(account?.farming?.market, 'RANK_BOOST');
   const exotic9 = getExoticMarketBonus(account, 9);
@@ -605,7 +607,8 @@ const getLandRankExpBreakdown = (account: any, characters: any) => {
   const exotic12 = getExoticMarketBonus(account, 12);
   const exotic13 = getExoticMarketBonus(account, 13);
 
-  const value = (1 + talentBonus / 100)
+  const value = (1 + menagerieBonus / 100)
+    * (1 + talentBonus / 100)
     * (1 + (marketBonus + exotic9 + exotic10 + exotic11) / 100)
     * (1 + exotic12 / 100)
     * (1 + exotic13 / 100);
@@ -616,12 +619,9 @@ const getLandRankExpBreakdown = (account: any, characters: any) => {
     categories: [{
       name: 'Multiplicative',
       sources: [
-        { name: 'Menagerie', value: 1 + getMenagerieBonus(account, 19) / 100 },
+        { name: 'Menagerie', value: 1 + menagerieBonus / 100 },
         { name: 'Talent (Ag. Appreciation)', value: 1 + talentBonus / 100 },
-        { name: 'Rank Boost (Market)', value: 1 + marketBonus / 100 },
-        { name: 'Stableroot I (Exotic)', value: 1 + exotic9 / 100 },
-        { name: 'Stableroot II (Exotic)', value: 1 + exotic10 / 100 },
-        { name: 'Stableroot III (Exotic)', value: 1 + exotic11 / 100 },
+        { name: 'Rank Boost and Stableroot', value: 1 + (marketBonus + exotic9 + exotic10 + exotic11) / 100 },
         { name: 'Vigouroot I (Exotic)', value: 1 + exotic12 / 100 },
         { name: 'Vigouroot II (Exotic)', value: 1 + exotic13 / 100 }
       ]

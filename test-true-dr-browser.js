@@ -1,9 +1,10 @@
 'use strict';
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const site=process.env.AUDIT_DIST==='1'?path.join(__dirname,'dist'):__dirname;
 (async()=>{const browser=await chromium.launch({headless:true});try{
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.route('http://localhost:7338/**',async route=>{const pathname=decodeURIComponent(new URL(route.request().url()).pathname);if(pathname.startsWith('/__'))return route.fulfill({contentType:'application/json',body:'{}'});const file=path.resolve(__dirname,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(__dirname+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png'})[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});});
+ await page.route('http://localhost:7338/**',async route=>{const pathname=decodeURIComponent(new URL(route.request().url()).pathname);if(pathname.startsWith('/__'))return route.fulfill({contentType:'application/json',body:'{}'});const file=path.resolve(site,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(site+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.json':'application/json'})[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});});
 
 
  await page.goto('http://localhost:7338/');
@@ -11,12 +12,19 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  await page.locator('#trueDrRows').waitFor();
  assert.match(await page.locator('#trueDrStatus').innerText(),/Import your account/);
  assert.match(await page.locator('#trueDrRows').innerText(),/Unavailable/);
- await page.evaluate(text=>{document.getElementById('jsonInput').value=text;document.getElementById('parseBtn').click();},fs.readFileSync('../example json.txt','utf8'));
+ const raw=JSON.parse(fs.readFileSync('../example json.txt','utf8'));
+ const save=typeof raw.data==='string'?JSON.parse(raw.data):raw.data;
+ const printer=typeof save.PrinterXtra==='string'?JSON.parse(save.PrinterXtra):save.PrinterXtra;
+ // Keep the real filter fixture except for Golden Nomwich, used below to test Orb rolls.
+ save.PrinterXtra=printer.map((item,i)=>i>=120&&item==='FoodG4'?0:item);
+ await page.evaluate(text=>{document.getElementById('jsonInput').value=text;document.getElementById('parseBtn').click();},JSON.stringify({...raw,data:save}));
  await page.waitForFunction(()=>/^(Save age|Imported):/.test(document.getElementById('qolFreshness').textContent),{},{timeout:60000});
  await page.locator('#navTrueDr').click();
  await page.locator('#trueDrCharacter option').nth(1).waitFor({state:'attached',timeout:60000});
  assert.match(await page.locator('#trueDrStatus').innerText(),/normal drop rate/);
  await page.locator('#trueDrMonster').selectOption('Green Mushroom');
+ await page.locator('#trueDrSearch').fill('Spore Tee');
+ assert.match(await page.locator('#trueDrRows').innerText(),/True odds\s+0%[\s\S]*Blocked by loot filter/);
  await page.locator('#trueDrSearch').fill('Spore Cap');
  assert.equal(await page.locator('#trueDrRows article').count(),1);
  assert.match(await page.locator('#trueDrRows').innerText(),/1 in/);
@@ -27,6 +35,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  await page.waitForFunction(()=>[...document.querySelectorAll('#trueDrRows img')].every(i=>i.complete&&i.naturalWidth>0));
  assert.equal(await page.locator('.true-dr-help').getAttribute('open'),null);
  await page.locator('#trueDrMonster').selectOption('Crystal Carrot');
+ await page.locator('#trueDrSearch').fill('Silver Pen');
+ assert.match(await page.locator('#trueDrRows').innerText(),/True odds\s+0%[\s\S]*Blocked by loot filter/);
  await page.locator('#trueDrSearch').fill('Golden Nomwich');
  assert.equal(await page.locator('#trueDrRows article').count(),1);
  assert.match(await page.locator('#trueDrRows').innerText(),/5 paths/);

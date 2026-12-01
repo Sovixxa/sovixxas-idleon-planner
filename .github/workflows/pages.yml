@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
 permissions:
   contents: read
   pages: write
@@ -29,6 +31,11 @@ jobs:
       - run: npm run build
       - run: npm run test:release
       - uses: actions/configure-pages@v5
+        id: pages
+      - name: Refresh YouTube uploads
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        run: python3 scripts/refresh-creator-feed.py --output dist/creator-feed.json --site-url "$PAGES_URL"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

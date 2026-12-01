@@ -21,3 +21,14 @@
 .worship-td-guide .worship-td-swaps td{font-family:inherit;letter-spacing:normal}
 
 .worship-td-credit{margin:0 0 16px;color:#b5a9bc;font-size:.85rem}
+.worship-skulls:empty { display: none; }
+.worship-skulls { margin-bottom: 16px; }
+.worship-skulls > h3 { color: #eedbf9; margin: 12px 0 8px; font-size: .99rem; }
+.worship-charge-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,180px),1fr)); gap: 8px; }
+.worship-charge-card { min-width: 0; padding: 10px; border: 1px solid #674881; border-radius: 8px; background: #23182f; color: #ead8f5; }
+.worship-charge-card h4 { margin: 0; font-size: .85rem; overflow-wrap: anywhere; }
+.worship-charge-card p, .worship-yield-note { margin: 5px 0; color: #bca8cf; font-size: .76rem; }
+.worship-charge-card dl { margin: 7px 0 0; }
+.worship-charge-card dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 5px; margin-top: 5px; }
+.worship-charge-card dt { color: #c9b3db; font-size: .73rem; }
+.worship-charge-card dd { margin: 0; font-size: .78rem; font-variant-numeric: tabular-nums; }

@@ -35,6 +35,7 @@ import { getGrimoireBonus } from '@parsers/class-specific/grimoire';
 import { getArmorSetBonus } from '@parsers/world-3/armorSmithy';
 import { getObolsBonus } from '@parsers/obols';
 import { getButtonBonus } from '@parsers/world-7/button';
+import { possibleMeals as getKitchenRecipes } from '../../../../cooking-recipes-data';
 
 export const spicesNames = [
   'Grasslands',
@@ -60,7 +61,9 @@ export const spicesNames = [
   'Spirit Fields',
   'Bamboo Forest',
   'Lullaby Airway',
-  'Dharma Mesa'
+  'Dharma Mesa',
+  'Shallow Shoals',
+  'Murky Trenches'
 ]
 
 export const getCooking = (idleonData: any, account: any, characters?: any) => {
@@ -104,12 +107,12 @@ const getSpices = (mealsRaw: any, territoryRaw: any, account: any) => {
     ]
   }, []);
 
-  const available = mealsRaw?.[3]?.filter((spiceAmount: any) => spiceAmount > 0).map((amount: any, index: any) => ({
+  const available = mealsRaw?.[3]?.flatMap((amount: any, index: number) => amount > 0 ? [{
     amount,
     toClaim: toClaim?.[index]?.amount,
     rawName: `CookingSpice${index}`,
     name: spicesNames[index]
-  }));
+  }] : []);
 
   const numberOfClaims = account?.accountOptions?.[100];
   return {
@@ -146,16 +149,21 @@ export const applyMealsMulti = (meals: any, multiplier: any) => {
   return meals?.map((meal: any) => ({ ...meal, multiplier: 1 + multiplier / 100 }));
 }
 
-export const getLadlesPerDay = (character: any, jewels: any, stamps: any, meals: any, playerChips: any, cards: any, guildBonuses: any, charactersLevels: any, bubbles: any) => {
-  const cookingMonster = monsters.Cooking.Defence;
-  const cookingEff = getCookingEff(character, jewels, stamps, meals, playerChips, cards, guildBonuses, charactersLevels);
-  return 15 * Math.floor(Math.max(Math.pow(cookingEff / (10 * (cookingMonster)), .25 + getCookingProwess(character, meals, bubbles)), 1))
-}
+export const getCookingEfficiencyFactor = (efficiency: number, prowess: number) =>
+  Math.pow(efficiency / (10 * monsters.Cooking.Defence), .25 + prowess);
+
+export const getBaseCookingLadlesPerDay = (efficiency: number, prowess: number) =>
+  15 * Math.floor(Math.max(1, getCookingEfficiencyFactor(efficiency, prowess)));
+
+export const getCookingChowBonus = (character: any) => {
+  const pointsPerMap = getTalentBonus(character?.flatTalents, 'APOCALYPSE_CHOW');
+  const mapLimit = getTalentBonus(character?.flatTalents, 'APOCALYPSE_CHOW', true);
+  return pointsPerMap * Math.min(character?.chow?.finished?.[0] ?? 0, mapLimit);
+};
 
 export const getCookingEff = (character: any, characters: any, account: any, playerInfo: any, _unused4?: any, _unused5?: any, _unused6?: any, _unused7?: any) => {
   const allEfficiencies = getAllEff(character, characters, account);
-  const talentBonus = getTalentBonus(character?.flatTalents, 'APOCALYPSE_CHOW');
-  const chows = character?.chow?.finished?.[0] ?? 1;
+  const chowBonus = getCookingChowBonus(character);
   const talentBonus2 = getTalentBonus(character?.flatTalents, 'BRUTE_EFFICIENCY');
   const { value: equipBonus } = getStatsFromGear(character, 67, account);
   const obolsBonus = getObolsBonus(character?.obols, bonuses?.etcBonuses?.[67]);
@@ -168,7 +176,7 @@ export const getCookingEff = (character: any, characters: any, account: any, pla
   const allBaseSkillEff = getAllBaseSkillEff(character, account, characters, playerInfo);
 
   return allEfficiencies
-    * (1 + ((talentBonus * chows)
+    * (1 + (chowBonus
       + (talentBonus2
         + (equipBonus + obolsBonus))) / 100)
     * (250 + (Math.pow(character?.stats?.strength, .6)
@@ -191,30 +199,48 @@ export const getSpiceUpgradeCost = (upgradeLevel: any) => {
     * Math.pow(1.02, Math.max(0, upgradeLevel - 60))
 }
 
+const getCommonMealFactors = (account: any) => {
+  const jewel = getJewelBonus(account?.lab?.jewels, 16) ?? 0;
+  const shiny = getShinyBonus(account?.breeding?.pets, 'Bonuses_from_All_Meals') ?? 0;
+  const summoning = getWinnerBonus(account, '<x Meal Bonuses');
+  const companion = isCompanionBonusActive(account, 162) ? (account?.companions?.list?.at(162)?.bonus ?? 0) : 0;
+  return { jewelAndShiny: 1 + (jewel + shiny) / 100, summoning: 1 + summoning / 100, companion: 1 + 25 * companion / 100 };
+};
+
+const getMealEffect = (meal: any, factors: ReturnType<typeof getCommonMealFactors>, ribbon: number, mastery: number) => {
+  if (meal.stat === 'PxLine') return meal.level * meal.baseStat || 0;
+  return factors.jewelAndShiny * factors.summoning * factors.companion * ribbon * mastery * meal.level * meal.baseStat || 0;
+};
+
+export const getMealBonusBreakdowns = (account: any) => {
+  const common = getCommonMealFactors(account);
+  return account?.cooking?.meals?.map((meal: any, index: number) => {
+    const ribbonRank = account?.grimoire?.ribbons?.[28 + index] ?? null;
+    const ribbon = getRibbonBonus(account, ribbonRank);
+    const mastery = meal.cookingMasteryNode?.multi ?? 1;
+    return {
+      id: meal.index, name: meal.name || meal.rawName, stat: meal.stat, level: meal.level,
+      base: meal.level * meal.baseStat || 0,
+      bonus: getMealEffect(meal, common, ribbon, mastery),
+      factors: meal.stat === 'PxLine' ? null : { ...common, ribbon, mastery },
+      ribbonRank, masteryPoints: meal.cookingMasteryNode?.level ?? 0
+    };
+  }) ?? [];
+};
+
 export const getMealsBonusByEffectOrStat = (account: any, effectName: any, statName: any, _unused3?: any) => {
-  const blackDiamondRhinestone = getJewelBonus(account?.lab?.jewels, 16) ?? 0;
-  const shinyMealBonus = getShinyBonus(account?.breeding?.pets, 'Bonuses_from_All_Meals');
-  const winBonus = getWinnerBonus(account, '<x Meal Bonuses');
-  const companion162 = isCompanionBonusActive(account, 162) ? (account?.companions?.list?.at(162)?.bonus ?? 0) : 0;
+  const factors = getCommonMealFactors(account);
   return account?.cooking?.meals?.reduce((sum: any, meal: any, index: any) => {
-    const { level, baseStat, effect, stat } = meal;
+    const { effect, stat } = meal;
     if (effectName) {
       if (!effect.includes(effectName)) return sum;
     } else {
       if (stat !== statName) return sum;
     }
-    if (statName === 'PxLine') {
-      return sum + (level * baseStat || 0);
-    }
+    if (stat === 'PxLine') return sum + (meal.level * meal.baseStat || 0);
     const ribbonBonus = getRibbonBonus(account, account?.grimoire?.ribbons?.[28 + index]);
-    const nodeMulti = meal?.cookingMasteryNode?.multi ?? 1; // BonusMultiCook(meal)
-    return sum + ((1 + (blackDiamondRhinestone + shinyMealBonus) / 100)
-      * (1 + winBonus / 100)
-      * (1 + (25 * companion162) / 100)
-      * ribbonBonus
-      * nodeMulti
-      * level
-      * baseStat || 0);
+    const nodeMulti = meal?.cookingMasteryNode?.multi ?? 1;
+    return sum + getMealEffect(meal, factors, ribbonBonus, nodeMulti);
   }, 0) ?? 0;
 }
 
@@ -684,7 +710,6 @@ export const parseKitchens = (cookingRaw: any, atomsRaw: any, characters: any, a
             { name: "Recipe Speed Meals", value: 1 + recipeSpeedMeals / 100 },
             { name: "Troll Card (capped at 50)", value: 1 + fireTrollBonus / 100 },
             { name: "Kitchen Eff (Meal)", value: 1 + kitchenEffMultiplier / 100 },
-            { name: "Button", value: 1 + getButtonBonus(account, 7) / 100 },
           ],
         },
       ],
@@ -716,9 +741,8 @@ export const parseKitchens = (cookingRaw: any, atomsRaw: any, characters: any, a
     const fireCost = 1 + baseMath * getSpiceUpgradeCost(fireLv);
     const luckCost = 1 + baseMath * getSpiceUpgradeCost(luckLv);
 
-    const spices = [spice1, spice2, spice3, spice4].filter((spice) => spice !== -1);
-    const spicesValues = spices.map((spiceValue) => parseInt(randomList[49]?.[spiceValue]));
-    const possibleMeals = getMealsFromSpiceValues(randomList[49], spicesValues).filter((foodIndex) => foodIndex > 0).map((foodIndex) => ({
+    const spices = status === 3 ? [spice1, spice2, spice3, spice4].filter((spice) => spice !== -1) : [];
+    const possibleMeals = getKitchenRecipes(spices).map((foodIndex: number) => ({
       index: foodIndex,
       rawName: cookingMenu?.[foodIndex]?.rawName,
       cookReq: cookingMenu?.[foodIndex]?.cookReq
@@ -749,31 +773,8 @@ export const parseKitchens = (cookingRaw: any, atomsRaw: any, characters: any, a
 }
 
 export const getMealsFromSpiceValues = (spiceValues: any, valueOfSpices: any) => {
-  const possibleMeals: any[] = [];
-  // Each spice value is also a possible meal.
-  valueOfSpices.forEach((value: any) => {
-    if (!possibleMeals.includes(value)) {
-      possibleMeals.push(value);
-    }
-  });
-  // the sum of spice indexes is a possible meal.
-  const spiceValuesArr = spiceValues.map((num: any) => parseFloat(num));
-  const sum = valueOfSpices.reduce((sum: any, value: any) => sum + spiceValuesArr.indexOf(value), 0);
-  if (!spiceValues.includes(sum)) {
-    possibleMeals.push(sum);
-  }
-
-  // if we have 3 or more spices, add sum - 1.
-  if (valueOfSpices.length > 2 && !possibleMeals.includes(sum - 1) && !spiceValuesArr.includes(sum - 1)) {
-    possibleMeals.push(sum - 1);
-  }
-  // if we have more than one spice, add sum + 1.
-  if (valueOfSpices.length > 1 && !possibleMeals.includes(sum + 1) && !spiceValuesArr.includes(sum + 1)) {
-    possibleMeals.push(sum + 1);
-  }
-
-  // return sorted by lowest meal to highest.
-  return possibleMeals.sort((meal1, meal2) => meal1 < meal2 ? -1 : 1);
+  const mealIds = spiceValues.map(Number);
+  return getKitchenRecipes(valueOfSpices.map((meal: any) => mealIds.indexOf(Number(meal))));
 }
 
 
@@ -947,8 +948,9 @@ export const getChipsAndJewels = (account: any, size = 10) => {
     }
 
     for (let b = 0; 3 > b; b++) {
-      if (-1 !== serverVars.ChipRepo?.[b]) {
-        rotation[b] = serverVars.ChipRepo?.[b];
+      const override = serverVars?.ChipRepo?.[b];
+      if (i === 0 && Number.isInteger(override) && override >= 0) {
+        rotation[b] = override;
       }
       const unlocked = isJadeBonusUnlocked(account, 'Laboratory_Bling');
       if ((rotation[b] >= 21 && rotation[b] <= 23) || (rotation[b] >= 18 && rotation[b] <= 20 && !unlocked)) {

@@ -17,10 +17,9 @@ const catalog=require('./vendor/idleon-toolbox/data/website-data/shared-data.jso
 assert.deepEqual(m.costs,catalog.map(x=>x.x1),'prices match checked-in game catalog');
 const fs=require('node:fs'),vm=require('node:vm'),errors=[],box={structuredClone,console:{error:(...args)=>errors.push(args.join(' ')),log(){},warn(){}}};vm.createContext(box);box.importScripts=(...files)=>files.forEach(file=>vm.runInContext(fs.readFileSync(file,'utf8'),box));let response;box.postMessage=r=>response=r;vm.runInContext(fs.readFileSync('killroy-worker.js','utf8'),box);box.onmessage({data:JSON.parse(fs.readFileSync('../example json.txt','utf8'))});assert(!response.error,response.error);assert.deepEqual(errors,[]);assert.equal(response.result.schedule.length,20);assert.equal(response.result.schedule[0].classes.length,response.result.killroy.rooms);assert(response.result.schedule.every(w=>w.monsters.every(Boolean)));box.onmessage({data:{}});assert(response.error);console.log('Killroy worker: complete save, 20 rotations, monsters and missing-save handling pass.');
 
-// Applied factors differ from the misleading shop multiplier text.
-assert.equal(m.value(16,0),1.01);assert(Math.abs(m.value(16,200)-1.0165)<1e-12);
+assert.equal(m.value(16,0),1);assert(Math.abs(m.value(16,200)-1.65)<1e-12);
 assert(Math.abs(m.value(17,150)-1.014)<1e-12);
-assert(m.value(16,1e12)<1.023);assert(m.value(17,1e12)<1.018);
+assert(m.value(16,1e12)<2.3);assert(m.value(17,1e12)<1.018);
 assert(m.value(11,1e12)<2);assert(m.value(13,1e12)<10);assert(m.value(14,1e12)<3);
 const noBillroy={...d,options:[...d.options]};noBillroy.options[466]=2;
 assert(!m.shopUnlocked(noBillroy,15));assert(m.shopUnlocked(noBillroy,14));

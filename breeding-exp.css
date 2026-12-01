@@ -1,2 +1,130 @@
-.breeding-exp{max-width:1200px;margin:auto}.breed-exp-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin:20px 0}.breed-exp-controls label{display:flex;flex-direction:column;gap:8px}.breed-exp-controls input,.breed-exp-controls select{width:100%;min-width:0;padding:10px}.breed-exp-controls .breed-exp-check{flex-direction:row;align-items:center}.breed-exp-check input{width:auto}.breed-exp-best{border:1px solid var(--accent,#73d5ba);margin:18px 0}.breed-exp-table{overflow-x:auto;margin-bottom:20px}.breed-exp-table table{width:100%;border-collapse:collapse;white-space:nowrap}.breed-exp-table th,.breed-exp-table td{padding:12px;text-align:left;border-bottom:1px solid #ffffff18}.breed-exp-table img{width:28px;height:32px;object-fit:contain;vertical-align:middle;margin-right:10px;image-rendering:pixelated}.breed-exp-winner{background:#64d7b51a}.breeding-exp details p{line-height:1.6}.breeding-exp summary{cursor:pointer}@media(max-width:520px){.breed-exp-controls{grid-template-columns:1fr 1fr;gap:12px}.breed-exp-controls label{font-size:12px}.breed-exp-controls button{grid-column:1/-1}}
-.breed-exp-controls input,.breed-exp-controls select{background:#0c121d;color:inherit;border:1px solid #ffffff26;border-radius:8px;font:inherit}.breed-exp-controls button{border:1px solid #b46aff;border-radius:8px;background:linear-gradient(120deg,#9142bf,#506cba);color:#fff;font:inherit;font-weight:700;cursor:pointer}.breed-exp-controls input:focus,.breed-exp-controls select:focus{outline:2px solid #b46aff;outline-offset:2px}
+.breeding-exp{max-width:1200px;margin:auto}
+.breed-exp-controls{
+  --breed-field-bg:#21162f;
+  --breed-field-line:#624779;
+  --breed-label:#d4bfe4;
+  --breed-value:#f4eafa;
+  container-type:inline-size;
+  display:grid;
+  gap:12px;
+  margin:16px 0;
+  color-scheme:dark;
+}
+.breed-exp-settings{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  align-items:end;
+  gap:10px 12px;
+}
+.breed-exp-controls label{
+  min-width:0;
+  margin:0;
+  color:var(--breed-label);
+  font-size:.8rem;
+  font-weight:650;
+  line-height:1.25;
+}
+.breed-exp-settings label{display:grid;gap:5px}
+.breed-exp-number{position:relative;display:block;min-width:0}
+.breed-exp-controls input[type=number],.breed-exp-controls select,.breed-exp-controls button{
+  box-sizing:border-box;
+  height:40px;
+  min-width:0;
+  margin:0;
+  border:1px solid var(--breed-field-line);
+  border-radius:7px;
+  color:var(--breed-value);
+  font:inherit;
+}
+.breed-exp-controls input[type=number]{
+  display:block;
+  width:100%;
+  appearance:textfield;
+  background:var(--breed-field-bg);
+  padding:0 10px;
+  font-size:1rem;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+.breed-exp-controls input[type=number]::-webkit-inner-spin-button{appearance:none;margin:0}
+.breed-exp-number-with-unit input[type=number]{padding-right:32px}
+.breed-exp-number-display,.breed-exp-unit{
+  position:absolute;
+  top:50%;
+  transform:translateY(-50%);
+  pointer-events:none;
+}
+.breed-exp-number-display{
+  inset-inline:10px 32px;
+  overflow:hidden;
+  color:var(--breed-value);
+  font-size:1rem;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  line-height:normal;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.breed-exp-unit{inset-inline-end:10px;color:#c8a0e4;font-size:.9rem}
+.breed-exp-number-with-unit input[type=number]:not(:focus):valid{color:transparent}
+.breed-exp-number input:is(:focus,:invalid) ~ .breed-exp-number-display{display:none}
+.breed-exp-actions{
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:8px 14px;
+}
+.breed-exp-controls .breed-exp-method{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
+.breed-exp-controls select{
+  width:100%;
+  appearance:none;
+  padding:0 27px 0 10px;
+  background-color:var(--breed-field-bg);
+  background-image:linear-gradient(45deg,transparent 50%,#d6b8ee 50%),linear-gradient(135deg,#d6b8ee 50%,transparent 50%);
+  background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;
+  background-size:5px 5px;
+  background-repeat:no-repeat;
+}
+.breed-exp-controls select option{background:#2d2040;color:var(--breed-value)}
+.breed-exp-controls .breed-exp-check{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+.breed-exp-check input{flex:0 0 auto;width:16px;height:16px;margin:0;accent-color:#ac71dd;cursor:pointer}
+.breed-exp-check-bonus{color:#d8acf6;white-space:nowrap}
+.breed-exp-status{font-size:.75rem;color:#bfa9ce}
+.breed-exp-status[data-state=fallback]{color:#e1bcff}
+.breed-exp-controls button{
+  padding:0 16px;
+  border-color:#9c62c2;
+  background:linear-gradient(135deg,#7542a0,#573273);
+  font-size:.85rem;
+  font-weight:750;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.breed-exp-controls button:hover{background:#8249aa}
+.breed-exp-controls :is(input,select,button):focus-visible{outline:2px solid #e2bcff;outline-offset:2px}
+@container (max-width:860px){
+  .breed-exp-settings{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:640px){
+  .breed-exp-actions{grid-template-columns:minmax(0,1fr) auto}
+  .breed-exp-method{grid-column:1/-1}
+  .breed-exp-actions button{grid-area:2/2}
+  .breed-exp-status{grid-column:1/-1}
+}
+@container (max-width:500px){
+  .breed-exp-settings{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .breed-exp-controls select{font-size:1rem}
+}
+@media(forced-colors:active){
+  .breed-exp-number-with-unit input[type=number]:not(:focus):valid{color:FieldText}
+  .breed-exp-number-display{display:none}
+  .breed-exp-controls select{appearance:auto;background-image:none}
+}
+.breed-exp-table{overflow-x:auto;margin-bottom:20px}
+.breed-exp-table table{width:100%;border-collapse:collapse;white-space:nowrap}
+.breed-exp-table th,.breed-exp-table td{padding:12px;text-align:left;border-bottom:1px solid #ffffff18}
+.breed-exp-table img{width:28px;height:32px;object-fit:contain;vertical-align:middle;margin-right:10px;image-rendering:pixelated}
+.breed-exp-winner{background:#64d7b51a}
+.breed-exp-table [data-breed-pet-power]{color:#e4d3f6;font-variant-numeric:tabular-nums}
+.breeding-exp details p{line-height:1.6}
+.breeding-exp summary{cursor:pointer}

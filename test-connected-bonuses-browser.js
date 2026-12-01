@@ -15,8 +15,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  });
  await page.goto('http://localhost:7331/');
 
- const raw=JSON.parse(fs.readFileSync('../example json.txt','utf8'));
- await page.locator('#jsonInput').fill(JSON.stringify(raw));await page.locator('#parseBtn').click();
+ const account=fs.readFileSync(path.join(__dirname,'..','example json.txt'));
+ await page.locator('#fileInput').setInputFiles({name:'account.json',mimeType:'application/json',buffer:account});
  await page.waitForFunction(()=>/^(Save age|Imported):/.test(document.getElementById('qolFreshness').textContent),{},{timeout:60000});
  await page.evaluate(()=>{window.connectedSourceLookups=0;for(const source of [window.CombatSourceInfo,window.DropSourceInfo]){const get=source.get;source.get=function(...args){window.connectedSourceLookups++;return get.apply(this,args);};}});
  await page.locator('.side-group > span').filter({hasText:/^Bonuses$/}).click();
@@ -57,7 +57,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  assert.equal(await page.locator('.connected-stat-group[open]').count(),0);
  await page.locator('.connected-stat-group > summary').first().click();assert.equal(await page.locator('.connected-stat-group[open]').count(),1);await page.locator('.connected-stat-group > summary').first().click();assert.equal(await page.locator('.connected-stat-group[open]').count(),0);
  await page.evaluate(()=>document.querySelectorAll('.connected-stat-group').forEach(g=>g.open=true));
- const emptyLedgers=await page.evaluate(()=>{const failures=[];for(const tile of document.querySelectorAll('[data-total]')){tile.click();const popup=document.querySelector('#connectedPopup');if(!popup.querySelector('.connected-factor,.connected-pool,.connected-trace-step'))failures.push(tile.dataset.total);if([...popup.childNodes].some(n=>n.nodeType===3&&n.textContent.trim()==='}'))failures.push(tile.dataset.total+' stray brace');if(!popup.querySelector('[data-calculation-pool]'))failures.push(tile.dataset.total+' no pools');if(/not available for this stat/.test(popup.textContent))failures.push(tile.dataset.total+' fallback');for(const pool of popup.querySelectorAll('[data-calculation-pool]')){if(pool.open)failures.push(tile.dataset.total+' expanded pool');const values=[...pool.querySelectorAll(':scope > .connected-ranked-row')].map(r=>r.dataset.sourceValue).filter(v=>v!=='').map(Number);if(values.some((v,i)=>i&&v>values[i-1]))failures.push(tile.dataset.total+' unsorted pool');}}return failures;});assert.deepEqual(emptyLedgers,[]);await page.keyboard.press('Escape');
+ const emptyLedgers=await page.evaluate(()=>{const failures=[];for(const tile of document.querySelectorAll('[data-total]')){tile.click();const popup=document.querySelector('#connectedPopup');if(!popup.querySelector('.connected-factor,.connected-pool,.connected-trace-step'))failures.push(tile.dataset.total);if([...popup.querySelector('[data-connected-popup-body]').childNodes].some(n=>n.nodeType===3&&n.textContent.trim()==='}'))failures.push(tile.dataset.total+' stray brace');if(!popup.querySelector('[data-calculation-pool]'))failures.push(tile.dataset.total+' no pools');if(/not available for this stat/.test(popup.textContent))failures.push(tile.dataset.total+' fallback');for(const pool of popup.querySelectorAll('[data-calculation-pool]')){if(pool.open)failures.push(tile.dataset.total+' expanded pool');const values=[...pool.querySelectorAll(':scope > .connected-ranked-row')].map(r=>r.dataset.sourceValue).filter(v=>v!=='').map(Number);if(values.some((v,i)=>i&&v>values[i-1]))failures.push(tile.dataset.total+' unsorted pool');}}return failures;});assert.deepEqual(emptyLedgers,[]);await page.keyboard.press('Escape');
  await page.locator('[data-total="maxHp"]').click();assert.match(await page.locator('#connectedPopup').innerText(),/Calculation steps/);assert(await page.locator('#connectedPopup .connected-trace-step').count()>20);await page.screenshot({path:'../audit/connected-hp-ledger.png'});await page.keyboard.press('Escape');
  await page.locator('[data-total="maxHp"]').click();
  const pool=page.locator('#connectedPopup [data-calculation-pool]').first();await pool.locator(':scope > summary').click();assert(await pool.evaluate(el=>el.open));await pool.locator(':scope > summary').click();assert(!(await pool.evaluate(el=>el.open)));await page.keyboard.press('Escape');
@@ -80,7 +80,30 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  if(await page.locator('#quickNotes').evaluate(el=>!el.classList.contains('collapsed')))await page.locator('.quick-notes-toggle').click();
  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'../audit/connected-bonuses-desktop.png'});
  await page.locator('[data-total="cooking"]').click();await page.screenshot({path:'../audit/connected-bonuses-popup.png'});await page.keyboard.press('Escape');
- await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile overflow');await page.locator('[data-total="damage"]').click();assert(await page.locator('#connectedPopup').isVisible());await page.keyboard.press('Escape');await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'../audit/connected-bonuses-mobile.png'});
+ const damageTile=page.locator('[data-total="damage"]'),damageGrid=damageTile.locator('..');
+ const details=page.locator('#connectedPopup:popover-open'),closeDetails=details.getByRole('button',{name:'Close bonus details'});
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:844});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const gridHeight=await damageGrid.evaluate(el=>el.offsetHeight);
+  await damageTile.press('Enter');
+  await details.waitFor();
+  assert.equal(await damageGrid.evaluate(el=>el.offsetHeight),gridHeight);
+  assert(await closeDetails.evaluate(el=>el===document.activeElement));
+  assert(await details.evaluate(el=>{
+   const box=el.getBoundingClientRect();
+   return box.top>=0&&box.left>=0&&innerWidth-box.right<=24&&innerHeight-box.bottom<=24&&
+    box.right<=innerWidth&&box.bottom<=innerHeight&&getComputedStyle(el,'::backdrop').backgroundColor==='rgba(0, 0, 0, 0)';
+  }));
+  await page.keyboard.press('Escape');
+  await details.waitFor({state:'detached'});
+  assert(await damageTile.evaluate(el=>el===document.activeElement));
+  await damageTile.press('Space');
+  await details.waitFor();
+  await page.mouse.click(3,3);
+  await details.waitFor({state:'detached'});
+ }
+ await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'../audit/connected-bonuses-mobile.png'});
  await page.locator('[data-total="damage"]').click();await page.locator('#connectedPopup [data-connected-destination="damage"]').click();await page.locator('[data-stat-tab="damage"].active').waitFor({timeout:15000}).catch(async error=>{console.log(await page.locator('#worldContent').innerText());console.log(errors);throw error;});
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('idleon:navigate',{detail:'connectedBonuses'})));await page.locator('[data-total="cooking"]').waitFor({state:'attached',timeout:15000}).catch(async error=>{console.log((await page.locator('#worldContent').innerText()).slice(0,3000));console.log(errors);throw error;});
  await page.evaluate(()=>{window.ConnectedBonuses.render(document.getElementById('worldContent'),{},{});});assert.match(await page.locator('#worldContent').innerText(),/Load your account save/);

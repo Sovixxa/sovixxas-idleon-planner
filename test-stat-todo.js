@@ -46,6 +46,14 @@ bonusAccount.account.arcade.shop[12]={effect:'+{% Class EXP',level:100,func:'add
 const bonusPlan=c.StatTodoModel.build(bonusAccount,'classExp',{ArcadeUpg:[],CauldronInfo:[]});
 const arcadeBonus=bonusPlan.tasks.find(t=>t.id==='arcade:12').bonus;
 assert.equal(arcadeBonus.from,200);assert.equal(arcadeBonus.to,404);assert.equal(arcadeBonus.delta,204);
+assert.match(bonusPlan.tasks.find(t=>t.id==='arcade:12').steps.join(' '),/5 Royal Balls/);
+bonusAccount.account.arcade.shop[12].level=101;
+const omegaTask=c.StatTodoModel.build(bonusAccount,'classExp',{ArcadeUpg:[]}).tasks.find(t=>t.id==='arcade:12');
+assert.equal(omegaTask.target,'Lv 102');
+assert.match(omegaTask.steps.join(' '),/2 Omega Balls/);
+assert.equal(omegaTask.bonus.from,404);assert.equal(omegaTask.bonus.to,1224);
+bonusAccount.account.arcade.shop[12].level=102;
+assert(c.StatTodoModel.build(bonusAccount,'classExp',{ArcadeUpg:[]}).covered.some(s=>s.endsWith('Lv 102')));
 const bubbleBonus=bonusPlan.tasks.find(t=>t.id==='bubble:grind').bonus;
 assert.equal(bubbleBonus.from,39.7);assert.equal(bubbleBonus.to,69.7);
 assert.equal(c.StatTodoModel.build(parsed,'drop',{UpgVault:[]}).tasks[0].bonus.available,false);

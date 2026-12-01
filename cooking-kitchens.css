@@ -1,0 +1,135 @@
+.cook-kitchens-pane {
+  --cook-kitchen-border: #674881;
+  --cook-kitchen-panel: #23182f;
+  --cook-kitchen-text: #ebdff5;
+  --cook-kitchen-muted: #cab6da;
+  --cook-kitchen-value: #e9c8ff;
+  margin-top: 18px;
+  color: var(--cook-kitchen-text);
+}
+.cook-kitchen-section-heading,
+.cook-kitchen-card > header,
+.cook-kitchen-card > footer,
+.cook-kitchen-popover > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.cook-kitchen-section-heading { margin: 20px 0 10px; }
+.cook-kitchen-section-heading h3,
+.cook-kitchen-section-heading p,
+.cook-kitchen-card h4,
+.cook-kitchen-popover h4,
+.cook-kitchen-popover h5,
+.cook-spice-card h4 { margin: 0; }
+.cook-kitchen-section-heading p { color: var(--cook-kitchen-muted); font-size: .78rem; margin-top: 3px; }
+.cook-kitchen-section-heading strong { color: var(--cook-kitchen-value); font-size: .8rem; }
+.cook-kitchen-daily { margin-top: 12px; padding: 9px 11px; border: 1px solid var(--cook-kitchen-border); border-radius: 8px; }
+.cook-kitchen-daily .cook-kitchen-section-heading { margin: 0 0 7px; }
+.cook-kitchen-daily ul { list-style: none; display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; }
+.cook-kitchen-daily li { display: inline-flex; flex-wrap: wrap; gap: 3px 7px; padding: 4px 6px; border-radius: 5px; background: #2b1d39; font-size: .77rem; }
+.cook-kitchen-daily strong { color: var(--cook-kitchen-value); }
+.cook-kitchen-daily .cook-note { margin: 0; }
+.cook-kitchen-grid, .cook-spice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+.cook-spice-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr)); }
+.cook-kitchen-card, .cook-spice-card {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--cook-kitchen-border);
+  background: var(--cook-kitchen-panel);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.cook-kitchen-card h4 { font-size: .91rem; }
+.cook-kitchen-card p { margin: 7px 0; }
+.cook-kitchen-mode, .cook-kitchen-richelin {
+  color: var(--cook-kitchen-value);
+  background: #39254c;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: .69rem;
+}
+.cook-kitchen-locked { border-color: #4e3a61; color: var(--cook-kitchen-muted); }
+.cook-kitchen-card.cook-kitchen-locked p { font-size: .8rem; }
+.cook-kitchen-card.cook-kitchen-locked { align-self: start; }
+.cook-kitchen-assignment, .cook-kitchen-upgrades li > div:last-child { display: flex; align-items: center; gap: 6px; }
+.cook-kitchen-assignment { font-size: .85rem; }
+.cook-kitchen-card img,
+.cook-spice-card img { flex: none; object-fit: contain; image-rendering: pixelated; }
+.cook-kitchen-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 7px 0;
+  gap: 5px;
+}
+.cook-kitchen-facts > div {
+  min-width: 0;
+  background: #2b1d39;
+  border-radius: 5px;
+  padding: 5px 6px;
+}
+.cook-kitchen-facts dt, .cook-spice-card dt { color: var(--cook-kitchen-muted); font-size: .69rem; }
+.cook-kitchen-facts dd, .cook-spice-card dd { color: var(--cook-kitchen-value); font-size: .82rem; margin: 2px 0 0; font-weight: 650; }
+.cook-kitchen-levels { color: var(--cook-kitchen-muted); font-size: .72rem; }
+.cook-kitchen-button, .cook-kitchen-close {
+  color: #eee5f7;
+  background: #352344;
+  border: 1px solid #79549b;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: .75rem;
+}
+.cook-kitchen-button { margin-left: auto; }
+.cook-kitchen-button:hover, .cook-kitchen-close:hover { background: #4b2e62; }
+.cook-kitchen-button:focus-visible, .cook-kitchen-close:focus-visible { outline: 2px solid #e1b8ff; outline-offset: 2px; }
+.cook-kitchen-popover {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  z-index: 1010;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(65dvh, calc(100dvh - 32px));
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  background: #20152b;
+  color: #eee5f7;
+  border: 1px solid #a67bd0;
+  border-radius: 9px;
+  box-shadow: 0 12px 40px #000b;
+  font-size: .81rem;
+  scrollbar-color: #795497 #20152b;
+}
+.cook-kitchen-close { flex: none; width: 33px; height: 33px; padding: 0; font-size: 1.17rem; }
+.cook-kitchen-popover::backdrop { background: transparent; }
+.cook-kitchen-popover p { color: var(--cook-kitchen-muted); }
+.cook-kitchen-popover h5 { margin-top: 12px; font-size: .84rem; }
+.cook-kitchen-upgrades { list-style: none; margin: 5px 0 0; padding: 0; }
+.cook-kitchen-upgrades li {
+  display: grid;
+  grid-template-columns: minmax(82px, .7fr) minmax(0, 1.3fr);
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid #523b65;
+}
+.cook-kitchen-upgrades li:last-child { border: 0; }
+.cook-kitchen-upgrades small { display: block; color: var(--cook-kitchen-muted); line-height: 1.4; }
+.cook-spice-card { display: flex; align-items: flex-start; gap: 7px; }
+.cook-spice-card h4 { font-size: .78rem; }
+.cook-spice-card dl { margin: 4px 0 0; }
+.cook-spice-card dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; }
+.cook-spice-card dd { margin: 0; font-size: .75rem; }
+@media (max-width: 500px) {
+  .cook-kitchen-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr)); }
+  .cook-spice-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 133px), 1fr)); }
+ .cook-kitchen-card > .cook-kitchen-facts { grid-template-columns: minmax(0, 1fr); }
+ .cook-kitchen-card > .cook-kitchen-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+ .cook-kitchen-card > .cook-kitchen-facts dd { white-space: nowrap; }
+  .cook-kitchen-popover { right: 10px; bottom: 10px; width: min(360px, calc(100vw - 20px)); }
+}

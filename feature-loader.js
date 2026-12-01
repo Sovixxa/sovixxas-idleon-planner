@@ -1,23 +1,67 @@
-(function(root){
+(function (root) {
   'use strict';
-  const source=typeof document==='undefined'?null:document.currentScript?.src;
-  let ready=typeof root.BeanValueEngine?.systems==='function',pending=null;
+
+  const source = typeof document === 'undefined' ? null : document.currentScript?.src;
+  const config = root.PlannerFeatureBundles;
+  const resources = new Map();
+  const readyGroups = new Set();
+  let engineReady = typeof root.BeanValueEngine?.systems === 'function';
+  let enginePending;
   root.BeanValueEngine ||= {};
-  function script(file){return new Promise((resolve,reject)=>{
-    if(typeof document==='undefined'){reject(new Error('Account engine must be explicitly loaded in this runtime.'));return;}
-    const url=new URL(file,source||document.baseURI);if(source)url.search=new URL(source).search;
-    const element=document.createElement('script');element.src=url.href;element.async=false;
-    element.onload=()=>resolve();element.onerror=()=>{element.remove();reject(new Error('Account tools could not load. Check your connection and import the save again.'));};document.head.appendChild(element);
-  });}
-  let toolsReady=!root.PlannerFeatureBundle,toolsPending=null,stylesReady=false;
-  function styles(){if(stylesReady)return Promise.resolve();return new Promise((resolve,reject)=>{const url=new URL('planner.features.css',source||document.baseURI);if(source)url.search=new URL(source).search;const el=document.createElement('link');el.rel='stylesheet';el.href=url.href;el.onload=()=>{stylesReady=true;resolve();};el.onerror=()=>{el.remove();reject(new Error('Page styles could not load. Please retry.'));};document.head.appendChild(el);});}
-  root.PlannerFeatures={toolsReady:()=>toolsReady,loadTools(){
-    if(toolsReady)return Promise.resolve();
-    if(!toolsPending)toolsPending=styles().then(()=>script('planner.features.js')).then(()=>{toolsReady=true;}).catch(error=>{toolsPending=null;throw error;});
-    return toolsPending;
-  },engineReady:()=>ready&&toolsReady,loadEngine(){
-    if(ready)return root.PlannerFeatures.loadTools();
-    if(!pending)pending=script('beanstalk-engine.js').then(()=>script('decoder-cache.js')).then(()=>{ready=true;return root.PlannerFeatures.loadTools();}).catch(error=>{pending=null;throw error;});
-    return pending;
-  }};
-})(typeof window!=='undefined'?window:globalThis);
+
+  function load(file, kind) {
+    if (resources.has(file)) return resources.get(file);
+    const promise = new Promise((resolve, reject) => {
+      const url = new URL(file, source || document.baseURI);
+      if (source) url.search = new URL(source).search;
+      const isScript = kind === 'script';
+      const element = document.createElement(isScript ? 'script' : 'link');
+      if (isScript) {
+        element.src = url.href;
+      } else {
+        element.rel = 'stylesheet';
+        element.href = url.href;
+      }
+      element.onload = resolve;
+      element.onerror = () => {
+        element.remove();
+        reject(new Error(isScript ? 'Account tools could not load. Please retry.' : 'Page styles could not load. Please retry.'));
+      };
+      document.head.appendChild(element);
+    }).catch(error => {
+      resources.delete(file);
+      throw error;
+    });
+    resources.set(file, promise);
+    return promise;
+  }
+
+  function groups(page) {
+    if (!config) return [];
+    return Object.hasOwn(config.routes, page) ? config.routes[page] : config.defaultGroups;
+  }
+
+  async function loadGroup(name) {
+    if (readyGroups.has(name)) return;
+    const { js, css, requires } = config.bundles[name];
+    const script = requires ? Promise.all(requires.map(loadGroup)).then(() => load(js, 'script')) : load(js, 'script');
+    await Promise.all([script, css && load(css, 'style')]);
+    readyGroups.add(name);
+  }
+
+  const toolsReady = page => groups(page).every(name => readyGroups.has(name));
+  const loadTools = page => Promise.all(groups(page).map(loadGroup));
+
+  function loadEngine() {
+    if (!engineReady && !enginePending) {
+      enginePending = load('beanstalk-engine.js', 'script').then(() => load('decoder-cache.js', 'script'))
+        .then(() => { engineReady = true; }).catch(error => {
+          enginePending = null;
+          throw error;
+        });
+    }
+    return Promise.all([enginePending, loadTools('import')]);
+  }
+
+  root.PlannerFeatures = { toolsReady, loadTools, engineReady: () => engineReady && toolsReady('import'), loadEngine };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -28,6 +28,7 @@ import { getFountainBonusTotal } from '@parsers/world-5/caverns/the-fountain';
 import { getOutpostRogBonus } from '@parsers/class-specific/royalGuardian';
 import { getCglunkoBonus } from '@parsers/world-5/caverns/crystal-glunko-cove';
 import { getSpelunkingBonus } from '@parsers/world-7/spelunking';
+import ResearchMastery from '../../../../research-mastery-model';
 
 // Save key for Research: game may use idleonData.Research or similar
 const getRawResearch = (idleonData: any) => {
@@ -38,6 +39,11 @@ const getRawResearch = (idleonData: any) => {
 export const getResearch = (idleonData: any, account: any, characters: any) => {
   const raw = getRawResearch(idleonData);
   const researchLevel = getHighestCharacterSkill(characters, 'research');
+  const combinedResearchLevel = ResearchMastery.sumLevels((characters ?? []).map((character: any) => {
+    const level = character?.skillsInfo?.research?.level;
+    return level == null ? NaN : Number(level);
+  }));
+  const mastery = ResearchMastery.evaluate(account?.rift?.currentRift ?? null, combinedResearchLevel);
 
   const gridLevels = raw[0] ?? [];
   // raw[1] = grid index -> observation bonus category index (-1 = none, 0..9 = which category from researchData[5]).
@@ -93,7 +99,7 @@ export const getResearch = (idleonData: any, account: any, characters: any) => {
   // game: W7 merit 3 ("+{ Research PTS."), 1 per level.
   const meritBonus = account?.tasks?.[2]?.[6]?.[3] ?? 0;
   const gridPTSearned = Math.floor(
-    researchLevel + (10 * companion153 + companion153Lvl2Bonus + Math.floor(researchLevel / 10) * Math.round(1 + (Math.min(1, Math.floor(researchLevel / 60)) + gridBonus50Lv)) + getSushiBonus(account, 3) + getSushiBonus(account, 13) + Math.min(10, Math.round(fangAcquired)) + meritBonus + ([4, 57].reduce((sum, index) => sum + getJellyReward({ research }, index), 0)))
+    researchLevel + (10 * companion153 + companion153Lvl2Bonus + Math.floor(researchLevel / 10) * Math.round(1 + (Math.min(1, Math.floor(researchLevel / 60)) + gridBonus50Lv)) + getSushiBonus(account, 3) + getSushiBonus(account, 13) + Math.min(10, Math.round(fangAcquired)) + meritBonus + ([4, 57].reduce((sum, index) => sum + getJellyReward({ research }, index), 0)) + mastery.points)
   );
   // Imported snapshots can contain more spent points than decoded sources explain.
   // Preserve the difference for diagnostics, but never expose a negative budget.
@@ -157,7 +163,7 @@ export const getResearch = (idleonData: any, account: any, characters: any) => {
     };
   });
 
-  const { value: researchEXPmulti, breakdown: researchEXPmultiBreakdown } = getResearchEXPmulti(account, research);
+  const { value: researchEXPmulti, breakdown: researchEXPmultiBreakdown } = getResearchEXPmulti(account, research, mastery);
   let researchEXPrateTOT = 0;
   for (let obsIndex = 0; obsIndex < occurrencesToBeFound; obsIndex++) {
     researchEXPrateTOT += getResearchEXPrateObj(account, research, obsIndex);
@@ -276,8 +282,8 @@ export const getResearch = (idleonData: any, account: any, characters: any) => {
     observations,
     occurrencesToBeFound,
     totalOccurrencesFound,
-    maxRoll: Math.floor(100 + gridBonus51Lv + getSushiBonus(account, 30) + getJellyReward({ research }, 12)),
-    minRoll: Math.floor(1 + Math.min((optionsListAccount?.[514] ?? 0) * getResearchGridBonusInternal(account, research, 31, 1), getResearchGridBonusInternal(account, research, 31, 2))),
+    maxRoll: Math.floor(100 + gridBonus51Lv + getSushiBonus(account, 30) + getJellyReward({ research }, 12) + mastery.maximumRoll),
+    minRoll: Math.floor(1 + Math.min((optionsListAccount?.[514] ?? 0) * getResearchGridBonusInternal(account, research, 31, 1), getResearchGridBonusInternal(account, research, 31, 2)) + mastery.minimumRoll),
     rollsPerDay: Math.round(3 + gridBonus90Lv + 3 * (getEventShopBonus(account, 35) ? 1 : 0) + getSushiBonus(account, 2)),
     dailyRollsLeft,
     canLevelUpObservations: gridBonus91Lv >= 1 ? 1 : 0,
@@ -484,7 +490,7 @@ function getTotalOccurrencesFound(research: any, maxOccurrences: any) {
 function getKaleiMultiBase(account: any, research: any) {
   const gridBonus52 = getResearchGridBonusInternal(account, research, 52, 0);
   const gridBonus72 = getResearchGridBonusInternal(account, research, 72, 0);
-  const opticalMonocle = Number(isJadeBonusUnlocked(account, 'Optimal_Optometry'));
+  const opticalMonocle = Number(!!isJadeBonusUnlocked(account, 'Optimal_Optometry'));
   return (30 + gridBonus52 + gridBonus72 + 6 * opticalMonocle + getJellyReward({ research }, 25)) / 100;
 }
 
@@ -550,7 +556,7 @@ function getObservationInsightExpRate(account: any, research: any, observationIn
   }
   const grid92Bonus = getResearchGridBonusInternal(account, research, 92, 0);
   const grid91Bonus = getResearchGridBonusInternal(account, research, 91, 0);
-  const opticalMonocle = Number(isJadeBonusUnlocked(account, 'Optimal_Optometry'));
+  const opticalMonocle = Number(!!isJadeBonusUnlocked(account, 'Optimal_Optometry'));
   const kaleidoscopeMultiplier = getKaleiMultiTot(account, research, observationIndex);
   return (1 + getJellyReward({ research }, 7) / 100) * 3 * opticalMonocleCountOnObservation * (1 + (grid92Bonus + grid91Bonus) / 100) * (1 + 35 * opticalMonocle / 100) * kaleidoscopeMultiplier;
 }
@@ -579,7 +585,7 @@ function getResearchGridCanWeUseButton(researchLevel: any, shapesOwned: any, but
   return 0;
 }
 
-function getResearchEXPmulti(account: any, research: any) {
+function getResearchEXPmulti(account: any, research: any, mastery: ReturnType<typeof ResearchMastery.evaluate>) {
   const mealResearchXP = getMealsBonusByEffectOrStat(account, null, 'ResearchXP') ?? 0;
   const dancingCoral = getDancingCoralBonus(account, 4, 0) ?? 0;
   const stickerBonus = getStickerBonus(account, 1, 99);
@@ -631,7 +637,7 @@ function getResearchEXPmulti(account: any, research: any) {
     grid51 +
     grid94_2 +
     prehistoricSetBonus +
-    spelunkingShopUpg63;
+    spelunkingShopUpg63 + mastery.additiveExp;
 
   const additiveFactor = 1 + additive / 100;
   const grid70Factor = 1 + grid70 / 100;
@@ -648,7 +654,7 @@ function getResearchEXPmulti(account: any, research: any) {
   const cglunkoFactor = 1 + getCglunkoBonus(account, 11) / 100; // Researchy (Crystal Glunko Cove)
   const outpostRogFactor = Math.max(1, getOutpostRogBonus(account, 1));
   const jellyFactor = [0, 23, 46, 54].reduce((factor, index) => factor * (1 + getJellyReward({ research }, index) / 100), 1);
-  const value = stickerFactor * (1 + getMenagerieBonus(account, 3) / 100) * jellyFactor * additiveFactor * grid70Factor * nonstopFactor * companionFactor * (1 + getSushiBonus(account, 0) / 100) * (1 + getButtonBonus(account, 0) / 100) * killroyResearchBonus * greenWaterFactor * cglunkoFactor * outpostRogFactor;
+  const value = stickerFactor * (1 + getMenagerieBonus(account, 3) / 100) * jellyFactor * additiveFactor * grid70Factor * nonstopFactor * companionFactor * (1 + getSushiBonus(account, 0) / 100) * (1 + getButtonBonus(account, 0) / 100) * killroyResearchBonus * greenWaterFactor * cglunkoFactor * outpostRogFactor * mastery.expMultiplier;
 
   const breakdown = {
     statName: 'Research EXP Multi',
@@ -676,7 +682,8 @@ function getResearchEXPmulti(account: any, research: any) {
           { name: 'Sharp Eye', value: grid51 },
           { name: 'Obs Levels (Grid 94)', value: grid94_2 },
           { name: 'Prehistoric Set', value: prehistoricSetBonus },
-          { name: 'Spelunking Shop', value: spelunkingShopUpg63 }
+          { name: 'Spelunking Shop', value: spelunkingShopUpg63 },
+          { name: 'Research Skill Mastery', value: mastery.additiveExp }
         ]
       },
       {
@@ -691,7 +698,8 @@ function getResearchEXPmulti(account: any, research: any) {
           { name: 'Killroy Research', value: killroyResearchBonus },
           { name: 'Royal Guardian Outpost', value: outpostRogFactor },
           { name: 'Menagerie', value: 1 + getMenagerieBonus(account, 3) / 100 },
-          { name: 'Jelly rewards', value: jellyFactor }
+          { name: 'Jelly rewards', value: jellyFactor },
+          { name: 'Research Skill Mastery multiplier', value: mastery.expMultiplier }
         ]
       }
     ]

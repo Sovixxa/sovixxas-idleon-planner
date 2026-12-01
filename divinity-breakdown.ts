@@ -41,9 +41,7 @@ export function getDivinityBreakdown(parsed:any,raw:any,model:any){
   if(!tier)return 0;
   if(id===11)return Math.min(Math.max(0,...chars.map((c:any)=>num(c.level))),200*tier);
   const amp=(1+num(getLabBonus(a.lab?.labBonuses,15))/100)*(1+num(getLegendTalentBonus(a,28))/100)*(1+num(getMeritocracyBonus(a,23))/100)*(1+num(getUpgradeVaultBonus(a.upgradeVault?.upgrades,74))/100);
-  // Supplied client tests column 13 even for tier 7; Jade Rock's column 13
-  // is the sixtupled description, so that tier does not receive a 7x factor.
-  return 3*Math.floor(Math.max(0,num(a.looty?.rawLootedItems)-500)/10)*amp*(tier===7?1:tier);
+  return 3*Math.floor(Math.max(0,num(a.looty?.rawLootedItems)-500)/10)*amp*tier;
  };
  const vote=num(getVoteBonus(a,23));
  const shared=[source('Divinity gem-shop purchase',gem,'gemShop','+25% per purchase, as a separate multiplier.'),source('Purrmep major link',purrmep?2:1,'divinity','Account-wide double points and EXP while the major effect is active, including supported extra god links.')];

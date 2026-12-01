@@ -13,9 +13,29 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
    return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.json':'application/json','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});
   });
   await page.goto('http://localhost:7331/');
-  await page.locator('#jsonInput').fill(JSON.stringify(JSON.parse(fs.readFileSync('../example json.txt','utf8'))));
+  await page.locator('#changeJsonBtn').click();
+  const raw=JSON.parse(fs.readFileSync(path.join(__dirname,'..','example json.txt'),'utf8'));
+  raw.charNames[0]='Remembered account';
+  await page.locator('#rememberTab').check();
+  await page.locator('#jsonInput').fill(JSON.stringify(raw));
   await page.locator('#parseBtn').click();
   await page.waitForFunction(()=>/^(Save age|Imported):/.test(document.getElementById('qolFreshness').textContent),{},{timeout:60000});
+
+  await page.locator('#changeJsonBtn').click();
+  await page.locator('#jsonInput').fill('{invalid draft');
+  await page.locator('#parseBtn').click();
+  await page.locator('#error').waitFor();
+  await page.reload();
+  await page.locator('#characterDashboard').getByText('Remembered account',{exact:true}).waitFor();
+  assert.equal(await page.locator('#jsonInput').inputValue(),'{invalid draft');
+  assert(await page.locator('#jsonInput').isVisible());
+  assert(await page.locator('#rememberTab').isChecked());
+
+  const fresh=structuredClone(raw);fresh.charNames[0]='Fresh account snapshot';
+  await page.locator('#jsonInput').fill(JSON.stringify(fresh));
+  await page.reload();
+  await page.locator('#characterDashboard').getByText('Remembered account',{exact:true}).waitFor();
+  assert.equal(await page.locator('#jsonInput').inputValue(),JSON.stringify(fresh),'Reload preserves unsubmitted valid JSON as a draft');
 
   await page.evaluate(()=>{
    window.pendingBonusLoads=[];
@@ -24,8 +44,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
    window.MiscBuffs.render=(host,data,raw)=>{host.textContent=raw.charNames[0];};
    window.dispatchEvent(new CustomEvent('idleon:navigate',{detail:'buffs'}));
   });
-  const fresh=JSON.parse(fs.readFileSync('../example json.txt','utf8'));fresh.charNames[0]='Fresh account snapshot';
-  await page.locator('#changeJsonBtn').click();await page.locator('#jsonInput').fill(JSON.stringify(fresh));await page.locator('#parseBtn').click();
+  await page.locator('#parseBtn').click();
   await page.waitForFunction(()=>window.pendingBonusLoads.length>=2);
   await page.evaluate(async()=>{window.pendingBonusLoads.at(-1).resolve({});await Promise.resolve();});
   assert.equal(await page.locator('#worldContent').innerText(),'Fresh account snapshot');
@@ -51,6 +70,6 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
   assert.equal(await page.locator('#worldContent').innerHTML(),'');
   assert.equal(await page.locator('#qolFreshness').innerText(),'No save loaded');
   assert.deepEqual(errors,[]);
-  console.log('Save navigation: stale bonus results/errors ignored; clearing stops dashboard work and removes pending page content.');
+  console.log('Save navigation: accepted saves and drafts survive reload separately; stale results are ignored and clearing stops dashboard work.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

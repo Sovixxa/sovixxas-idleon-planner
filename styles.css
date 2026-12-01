@@ -278,3 +278,38 @@ body .alchemy-board .alchemy-bubble>span{display:block;width:100%;min-width:0;te
  .obstruction-name>span { font-size:9px; }
  .obstruction-status { display:block; margin-left:0; }
 }
+
+.planner-detail-popover {
+ position:fixed;
+ inset:auto 18px 18px auto;
+ width:min(360px,calc(100vw - 36px));
+ max-height:min(70dvh,calc(100dvh - 36px));
+ margin:0;
+ overflow:auto;
+ overflow-wrap:anywhere;
+ padding:14px;
+ border:1px solid #a67bd0;
+ border-radius:10px;
+ background:#20152b;
+ color:#eee5f7;
+ box-shadow:0 12px 40px #000b;
+ scrollbar-color:#795497 #20152b;
+}
+.planner-detail-popover::backdrop { background:transparent; }
+.planner-detail-header { display:flex; align-items:center; gap:10px; }
+.planner-detail-close {
+ flex:none;
+ margin-left:auto;
+ padding:2px 9px;
+ border:1px solid #795497;
+ border-radius:7px;
+ background:#352344;
+ color:#eee5f7;
+ font-size:1.25rem;
+ line-height:1.35;
+ cursor:pointer;
+}
+.planner-detail-close:hover { background:#523668; }
+@media(max-width:600px) {
+ .planner-detail-popover { right:12px; bottom:12px; width:min(360px,calc(100vw - 24px)); }
+}

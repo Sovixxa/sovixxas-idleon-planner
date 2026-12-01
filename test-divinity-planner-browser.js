@@ -34,8 +34,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await page.screenshot({path:'../audit/divinity-breakdown-mobile.png',fullPage:true});
  await page.getByRole('button',{name:'Coral Kid · Volcano Link',exact:true}).click();
- assert(await page.locator('.divinity-source-dialog').isVisible());
- await page.keyboard.press('Escape');assert.equal(await page.locator('.divinity-source-dialog').count(),0);
+ const sourceDetail=page.locator('.divinity-source-dialog:popover-open');
+ await sourceDetail.waitFor();
+ assert(await sourceDetail.evaluate(el=>{
+  const rect=el.getBoundingClientRect();
+  return rect.left>=0&&rect.top>=0&&innerWidth-rect.right<=18&&innerHeight-rect.bottom<=18;
+ }));
+ await page.keyboard.press('Escape');await sourceDetail.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'Coral Kid · Volcano Link',exact:true}).click();
  await page.locator('[data-source-page]').click();await page.locator('.coral-upgrade').first().waitFor();
  for(const tab of ['upgrades','singularities']){await page.locator('[data-kid-tab="'+tab+'"]').click();assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),tab+' overflow');}

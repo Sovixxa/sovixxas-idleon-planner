@@ -44,7 +44,7 @@ import {
 import { calculateItemTotalAmount, createItemsWithUpgrades, getStatsFromGear } from './items';
 import { getInventoryList } from './storage';
 import { skillIndexMap, skillsMaps } from './parseMaps';
-import { applyTalentAddedLevels, checkCharClass, CLASSES, createTalentPage, getActiveBuffs, getBubonicGreenTube, getMaestroHand, getTalentAddedLevels, getTalentBonus, getTalentBonusIfActive, getVoidWalkerTalentEnhancements, mainStatMap, starTalentsPages, talentPagesMap, getHighestTalentAcrossCharacters } from './talents';
+import { applyTalentAddedLevels, checkCharClass, CLASSES, createTalentPage, getActiveBuffs, getBestActiveCharacter, getBubonicGreenTube, getMaestroHand, getTalentAddedLevels, getTalentBonus, getTalentBonusIfActive, getVoidWalkerTalentEnhancements, mainStatMap, starTalentsPages, talentPagesMap, getHighestTalentAcrossCharacters } from './talents';
 import {
   calcCardBonus,
   getCardBonusByEffect,
@@ -71,7 +71,7 @@ import { getShrineBonus } from './world-3/shrines';
 import { getFamilyBonusBonus, getUpdatedFamilyBonus } from './family';
 import { getSaltLickBonus } from './world-3/saltLick';
 import { getDungeonFlurboStatBonus, getDungeonStatBonus } from './dungeons';
-import { getCookingEff, getCookingProwess, getMealsBonusByEffectOrStat } from './world-4/cooking';
+import { getCookingChowBonus, getCookingEff, getCookingEfficiencyFactor, getCookingProwess, getMealsBonusByEffectOrStat } from './world-4/cooking';
 import { getObols, getObolsBonus, mergeCharacterAndAccountObols } from './obols';
 import { getPlayerWorship } from './world-3/worship';
 import { getPlayerQuests } from './quests';
@@ -276,7 +276,8 @@ export const initializeCharacter = (char: any, charactersLevels: any, account: a
   // These switches are character-specific portal unlocks, not collection ownership.
   character.galleryUnlocked = Number(char?.KillsLeft2Advance?.[250]?.[0]) <= 0;
   character.hatRackUnlocked = Number(char?.KillsLeft2Advance?.[50]?.[0]) <= 0;
-  character.capeVineUnlocked = Number(char?.KillsLeft2Advance?.[100]?.[0]) <= 0;
+  const capeVineKills = char?.KillsLeft2Advance?.[100]?.[0];
+  character.capeVineUnlocked = capeVineKills != null && capeVineKills !== '' && Number(capeVineKills) <= 0;
   if (!char?.CharacterClass) return character;
   character.classIndex = char?.CharacterClass;
   character.class = classes?.[char?.CharacterClass];
@@ -969,28 +970,26 @@ export const getSkillExpMulti = (skillName: string, character: any, characters: 
   }
   else if (skillName === 'cooking') {
     const cookingEff = getCookingEff(character, characters, account, playerInfo);
+    const cookingProwess = getCookingProwess(character, account);
+    const efficiencyBase = Math.min(getCookingEfficiencyFactor(cookingEff, cookingProwess), 1);
     const upgradeVaultBonus = getUpgradeVaultBonus(account?.upgradeVault?.upgrades, 60);
     const leftHandTalentBonus = getMaestroHand(character, 'cooking', characters, account, 'LEFT_HAND_OF_LEARNING');
     const mealBonus = getMealsBonusByEffectOrStat(account, null, 'CookExp');
     const postOfficeBonus = getPostOfficeBonus(character?.postOffice, 'Chefs_Essentials', 1);
-    const talentBonus = getTalentBonus(character?.flatTalents, 'APOCALYPSE_CHOW');
-    const chows = character?.chow?.finished?.[0] ?? 1;
-    const cardBonus = getCardBonusByEffect(account?.cards, 'Cooking_EXP_gain')
+    const chowBonus = getCookingChowBonus(character);
+    const cardBonus = getCardBonusByEffect(character?.cards?.equippedCards, 'Cooking_EXP_gain');
     const talentBonus2 = getTalentBonus(character?.flatTalents, 'TEMPESTUOUS_EMOTIONS');
     const statueBonus = getStatueBonus(account, 20, character?.flatTalents);
     const masteryBonus = isMasteryBonusUnlocked(account?.rift, account?.totalSkillsLevels?.cooking?.rank, 0);
     const voteBonus = getVoteBonus(account, 13);
-    const cookingDef = monsters?.Cooking?.Defence;
-
     const value = Math.max(0.1, allSkillExpMultiplier * ((1 + upgradeVaultBonus / 100)
-      * (Math.min(Math.pow(cookingEff / (10 * cookingDef),
-        0.25 + getCookingProwess(character, account)), 1)
+      * (efficiencyBase
         + (allSkillExp?.value +
           (leftHandTalentBonus +
             (mealBonus +
               (postOfficeBonus +
                 (cardBonus +
-                  ((talentBonus * chows)
+                  (chowBonus
                     + (talentBonus2
                       + (statueBonus
                         + (25 * masteryBonus
@@ -998,14 +997,16 @@ export const getSkillExpMulti = (skillName: string, character: any, characters: 
 
     return {
       value,
+      cookingEff,
+      cookingProwess,
       breakdown: [
-        {name:'Cooking efficiency and prowess', value:Math.min(Math.pow(cookingEff/(10*cookingDef),0.25+getCookingProwess(character,account)),1), kind:'base'},
+        {name:'Cooking efficiency and prowess', value:efficiencyBase, kind:'base'},
         ...allSkillExp.breakdown.map(s=>({...s,kind:'shared'})),
         {name:'Left Hand of Learning',value:leftHandTalentBonus/100,kind:'add'},
         {name:'Cooking EXP meals',value:mealBonus/100,kind:'add'},
         {name:"Chef's Essentials",value:postOfficeBonus/100,kind:'add'},
         {name:'Cooking EXP cards',value:cardBonus/100,kind:'add'},
-        {name:'Apocalypse Chow',value:talentBonus*chows/100,kind:'add'},
+        {name:'Apocalypse Chow',value:chowBonus/100,kind:'add'},
         {name:'Tempestuous Emotions',value:talentBonus2/100,kind:'add'},
         {name:'Ladle statue',value:statueBonus/100,kind:'add'},
         {name:'Cooking Skill Mastery',value:25*masteryBonus/100,kind:'add'},
@@ -1697,6 +1698,62 @@ const getDetectionRate = (character: any, account: any) => {
   return Math.max(0, Math.min(1, 1 - 1.1 * getStealthRate(character, account)
     / (getStealthRate(character, account) + parseFloat(floorDetectionModifier))));
 }
+
+export const getSneakingSnapshot = (characters: any[], account: any) => {
+  const active = getBestActiveCharacter(characters);
+  const ninja = account?.sneaking;
+  const players = ninja?.players;
+  if (!active || !Array.isArray(players)) return null;
+
+  const percent = (value: any) => 1 + (Number(value) || 0) / 100;
+  const holesObject = account?.hole?.holesObject;
+  const goldScroll = percent(getInventoryNinjaItem(account, 'Gold_Scroll'));
+  const farmLevel = Number(active.skillsInfo?.farming?.level) || 0;
+  const farmRank = getLandRank(account.farming?.ranks, 4, characters, active) || 0;
+  const bubble = getBubbleBonus(account, 'STEALTH_CHAPTER', false);
+  const star = getStarSignBonus(active, account, 'Ninja_Twin');
+  const companion = isCompanionBonusActive(account, 163) ? Number(account.companions?.list?.[163]?.bonus) || 0 : 0;
+  const shared =
+    percent(farmRank * farmLevel) *
+    percent(getCompassBonus(account, 45)) *
+    percent(getGambitBonus(account, 11)) *
+    percent(getInventoryNinjaItem(account, 'Gold_Beads')) *
+    percent((Number(bubble) || 0) + (Number(star) || 0)) *
+    percent(getStatueBonus(account, 26, active.flatTalents)) *
+    percent(4 * getCardLevel(account?.cards, 'Crystal5')) *
+    percent(5 * getAchievementStatus(account?.achievements, 368)) *
+    percent(ninja?.gemStones?.[0]?.bonus) *
+    percent(getVoteBonus(account, 25)) *
+    percent(getLampBonus({ holesObject, t: 2, i: 1, account })) *
+    Math.max(1, holesObject?.wellSediment ? Number(getSchematicBonus({ holesObject, t: 54, i: 0 })) || 0 : 1);
+  const final =
+    percent(getEmperorBonus(account, 0)) *
+    percent(getSushiBonus(account, 32)) *
+    percent(getJellyReward(account, 16)) *
+    percent(ninja?.upgrades?.[23]?.value) *
+    (1 + 39 * companion);
+  const fractal = Number(account.accountOptions?.[184]) >= 40000;
+
+  const twin = (player: any, type: number) => (player?.equipment?.slice(2, 4) || []).reduce((sum: number, item: any) =>
+    item?.subType === type ? sum + (Number(item.rawValue) || 0) * goldScroll * percent(item.symbolBonus) : sum, 0);
+  return {
+    active: active.name,
+    twins: characters.map(character => {
+      const id = character.playerId, player = players[id], floor = player?.floor;
+      const level = Number(character.skillsInfo?.sneaking?.level);
+      const floorModifier = Number(ninjaExtraInfo[9]?.[floor]);
+      if (floor == null || floor < 0 || !Number.isFinite(level) || !Number.isFinite(floorModifier)) return null;
+      const neighbors = players.reduce((sum, ally, index) =>
+        index !== id && ally?.floor === floor ? sum + twin(ally, 8) + twin(ally, 16) : sum, 0);
+      const baseStealth = 10 + (Number(ninja?.upgrades?.[13]?.value) || 0) * level;
+      const funeral = (Number(account.rawSpelunk?.[15]?.[floor]) || 0) * (Number(ninja?.upgrades?.[21]?.value) || 0);
+      const stealth = baseStealth * percent(neighbors) * shared * percent(twin(player, 7)) *
+        percent(twin(player, 4)) * percent(twin(player, 17)) * percent(funeral) * percent(fractal ? 2 * level : 0) * final;
+      return { id, name: character.name, level, floor, stealth,
+        detection: Math.max(0, Math.min(1, 1 - 1.1 * stealth / (stealth + floorModifier))) };
+    }).filter(Boolean)
+  };
+};
 // Client Ninja("coin"): mastery rescales the floor before all gain multipliers.
 export const getJadeRateBreakdown = (character: any, account: any) => {
   const ninja=account?.sneaking,player=ninja?.players?.[character?.playerId];

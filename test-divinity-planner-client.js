@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),esbuild=require('esbuild');
 const {handler}=require('./client-source-utils'),M=require('./divinity-planner-model');
-const client=fs.readFileSync('../audit/N.js','utf8'),catalog=require('./inspect-bonus-freshness').catalogs(client).values;
+const clientPath=process.env.IDLEON_CLIENT_PATH||(fs.existsSync('../audit/N-installed-nov15.js')?'../audit/N-installed-nov15.js':'../audit/N.js');
+const client=fs.readFileSync(clientPath,'utf8'),catalog=require('./inspect-bonus-freshness').catalogs(client).values;
 const options=Array(650).fill(0),div=Array(40).fill(0),attrs={OptionsListAccount:options,Divinity:div,Menagerie:Array.from({length:7},()=>Array(40).fill(0)),DNSM:{h:{}},CustomLists:{h:{Research:catalog.get('Research')}}};
 const env={a:{engine:{getGameAttribute:k=>{assert(k in attrs,k);return attrs[k];}}},c:{asNumber:Number,getCurrentSceneName:()=> 'World5'},k:{_customBlock_getLOG:v=>Math.log(Math.max(1,v))/2.30259,_customBlock_Log2:v=>Math.log2(Math.max(1,v))},m:{},q:{}};
 env.m._customBlock_Thingies=vm.runInNewContext('('+handler(client,'_customBlock_Thingies')+')',env);

@@ -2,9 +2,20 @@
 const configs={grimoire:{title:'Grimoire',className:'Death Bringer',save:'Grimoire',art:'Grimoire',prefix:'Bone',currencies:['Femur','Ribcage','Cranium','Bovinae']},compass:{title:'Compass',className:'Wind Walker',save:'Compass',art:'Compass',prefix:'Dust',currencies:['Stardust','Moondust','Solardust','Cooldust','Novadust']},tesseract:{title:'Tesseract',className:'Arcane Cultist',save:'Arcane',art:'Tesseract',prefix:'Tach',currencies:['Purple','Brown','Green','Red','Silver','Gold']},royalArmory:{title:'Royal Armory',className:'Royal Guardian',save:'RoyalG',art:'RoyalArmory',prefix:'RGres',currencies:[]}};
 const parse=v=>{try{return typeof v==='string'?JSON.parse(v):v;}catch{return null;}};
 const valid=v=>v!=null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0;
-function snapshot(key,raw,systems){const cfg=configs[key],data=parse(raw?.data)||raw||{};
+function snapshot(key,raw,systems,pricing=null){const cfg=configs[key],data=parse(raw?.data)||raw||{};
  if(!Array.isArray(parse(data[cfg.save])))return {available:false,upgrades:[],balances:{}};
- if(key==='royalArmory'){const m=root.RoyalArmory.model(raw),r=parse(data.RoyalG),stored=parse(r[1])||[];return {available:true,balances:Object.fromEntries(stored.map((v,i)=>[i,valid(v)?Number(v):null])),upgrades:m.upgrades.filter(x=>x.slot>=0).sort((a,b)=>a.slot-b.slot).map(x=>{const c=root.ROYAL_ARMORY_CATALOG.upgrades.find(c=>c.index===x.id);return {...x,effect:x.description,currency:root.ROYAL_ARMORY_CATALOG.upgrades.find(row=>row.index===x.slot)?.costResourceIndex,costModel:{kind:'royal',base:c.baseCost,growth:c.costScaling},cost:x.level==null?null:x.id===46&&x.level<3?2:x.id===58&&x.level<1?3:25*Math.pow(1.24,x.slot)*(3+5*x.slot)*c.baseCost*Math.pow(c.costScaling,x.level),icon:`assets/RAupg${x.id}.png`,group:`Shelf ${Math.floor(x.slot/10)+1}`};})};}
+ if(key==='royalArmory'){
+  const m=root.RoyalArmory.model(raw),r=parse(data.RoyalG),stored=parse(r[1])||[],entries=root.ROYAL_ARMORY_CATALOG.upgrades;
+  return {available:true,pricingKnown:pricing!==null,balances:Object.fromEntries(stored.map((v,i)=>[i,valid(v)?Number(v):null])),
+   upgrades:m.upgrades.filter(x=>x.slot>=0).sort((a,b)=>a.slot-b.slot).map(x=>{
+    const entry=entries.find(row=>row.index===x.id);
+    const costModel={kind:'royal',base:entry.baseCost,growth:entry.costScaling,
+     normal:pricing?.normal,legend:pricing?.legend,remaining:pricing?.legendRemaining,jelly:pricing?.jelly[x.slot]};
+    const upgrade={...x,costModel,effect:x.description,currency:entries.find(row=>row.index===x.slot)?.costResourceIndex,
+     icon:`assets/RAupg${x.id}.png`,group:`Shelf ${Math.floor(x.slot/10)+1}`};
+    return {...upgrade,cost:royalCost(upgrade,x.level,0)};
+   })};
+ }
  const s=systems.get(key),balances=s?.resources||s?.availableDust||{};
  return {available:true,balances,upgrades:(s?.upgrades||[]).map(x=>({id:x.id,name:x.data.name,level:x.level,max:x.data.maxLevel??x.data.max_level,unlocked:x.unlocked,cost:x.cost,currency:x.data.dustType??x.data.x1,costModel:{kind:key==='compass'?'exponential':'scaled',base:x.data.base_cost,growth:key==='compass'?x.data.costMult:x.data.scaling_factor+.01},effect:x.getDescription(s.upgrades),icon:`assets/${x.getImageData().location}.png`,group:x.data.upgradeType||cfg.title}))};
 }
@@ -36,19 +47,25 @@ function optimize(model,{percent=100,goal='all',mode='now',count=0}={}){
  const candidates=model.upgrades.filter(x=>valid(x.level)&&x.level<x.max&&matchesGoal(x,goal));
  const locked=candidates.filter(x=>x.unlocked!==true);
  const eligible=candidates.filter(x=>x.unlocked===true&&(future||valid(x.cost)&&valid(remaining[x.currency]))).sort((a,b)=>a.currency-b.currency||(valid(a.cost)?a.cost:Infinity)-(valid(b.cost)?b.cost:Infinity)||a.id-b.id),steps=[];
- for(const x of eligible){const knownCost=valid(x.cost),knownBalance=valid(model.balances[x.currency]),before=remaining[x.currency];
-  if(!future&&(!knownCost||!knownBalance||x.cost>before))continue;
-  const shortfall=knownCost&&knownBalance?Math.max(0,x.cost-before):null;
-  if(knownCost&&knownBalance)remaining[x.currency]-=x.cost;
-  steps.push({...x,shortfall,affordable:shortfall===0});
+ for(const x of eligible){const cost=costAt(x,x.level,steps.length),knownCost=valid(cost),knownBalance=valid(model.balances[x.currency]),before=remaining[x.currency];
+  if(!future&&(!knownCost||!knownBalance||cost>before))continue;
+  const shortfall=knownCost&&knownBalance?Math.max(0,cost-before):null;
+  if(knownCost&&knownBalance)remaining[x.currency]-=cost;
+  steps.push({...x,cost,shortfall,affordable:shortfall===0});
  }
  return {steps,remaining,locked:future?locked:[],needed:Object.fromEntries(Object.entries(remaining).map(([k,v])=>[k,Math.max(0,-v)]))};
 }
-// Project level-dependent cost growth with account discounts held fixed.
-function costAt(x,level){
+function royalCost(x,level,step){
+ if(level==null)return null;
+ if(x.id===46&&level<3)return 2;
+ if(x.id===58&&level<1)return 3;
+ const c=x.costModel,multiplier=step<c.remaining?c.legend:c.normal;
+ return valid(multiplier)&&valid(c.jelly)?25*multiplier*Math.pow(1.24,x.slot)*(3+5*x.slot)*c.jelly*c.base*Math.pow(c.growth,level):null;
+}
+function costAt(x,level,step=0){
+ if(x.costModel?.kind==='royal')return royalCost(x,level,step);
  if(level===x.level)return x.cost;
  const c=x.costModel;if(!c||!valid(x.cost))return null;
- if(c.kind==='royal')return x.id===46&&level<3?2:x.id===58&&level<1?3:25*Math.pow(1.24,x.slot)*(3+5*x.slot)*c.base*Math.pow(c.growth,level);
  if(c.kind==='exponential')return x.cost*Math.pow(c.growth,level-x.level);
  if(c.kind==='scaled'){const raw=l=>l+(c.base+l)*Math.pow(c.growth,l);return x.cost*raw(level)/raw(x.level);}
  return null;
@@ -59,7 +76,7 @@ function repeatPlan(model,{percent,goal,mode,count}){
  const candidates=model.upgrades.filter(x=>valid(x.level)&&x.level<x.max&&matchesGoal(x,goal)),locked=candidates.filter(x=>x.unlocked!==true),pool=candidates.filter(x=>x.unlocked===true).map(x=>({source:x,level:x.level}));
  const currencies=[...new Set(pool.map(x=>x.source.currency))].sort((a,b)=>a-b),steps=[];
  while(steps.length<limit){let added=false;
-  for(const currency of currencies){const choices=pool.filter(x=>x.source.currency===currency&&x.level<x.source.max).map(x=>({x,cost:costAt(x.source,x.level)})).filter(v=>valid(v.cost)&&(future||remaining[currency]!=null&&v.cost<=remaining[currency])).sort((a,b)=>a.cost-b.cost||a.x.source.id-b.x.source.id);
+  for(const currency of currencies){const choices=pool.filter(x=>x.source.currency===currency&&x.level<x.source.max).map(x=>({x,cost:costAt(x.source,x.level,steps.length)})).filter(v=>valid(v.cost)&&(future||remaining[currency]!=null&&v.cost<=remaining[currency])).sort((a,b)=>a.cost-b.cost||a.x.source.id-b.x.source.id);
    if(!choices.length)continue;
    const {x,cost}=choices[0],known=remaining[currency]!=null,shortfall=known?Math.max(0,cost-remaining[currency]):null;
    if(known)remaining[currency]-=cost;

@@ -1,7 +1,7 @@
 import { lavaLog, notateNumber, tryToParse } from '@utility/helpers';
 import { getDeityLinkedIndex } from '@parsers/world-5/divinity';
 import { isArtifactAcquired } from '@parsers/world-5/sailing';
-import { checkCharClass, CLASSES, getTalentBonus } from '@parsers/talents';
+import { getBestActiveCharacter, getHighestTalentAcrossCharacters } from '@parsers/talents';
 import { getEventShopBonus, getSkillMasteryBonusByIndex, isCompanionBonusActive } from '@parsers/misc';
 import { getAtomColliderThreshold } from '@parsers/world-3/atomCollider';
 import { getCharmBonus } from '@parsers/world-6/sneaking';
@@ -70,13 +70,12 @@ const parsePrinter = (rawPrinter: any[], rawExtraPrinter: any[], charactersData:
             { name: 'Harriep God', value: (harriepGodIndex.includes(charIndex) || pocketLinked) ? 3 : 0 },
             { name: 'Companion', value: params.companionBonus },
             { name: 'Compass', value: params.compassBonus },
-            { name: 'Skill Mastery', value: 1 + params.skillMasteryBonus / 100 },
+            { name: 'Skill Mastery and Lolly Flower', value: 1 + (params.skillMasteryBonus + params.charmBonus) / 100 },
             {
               name: 'Divine Knight',
               value: notateNumber(1 + (params.highestKingOfRemembrance * lavaLog(params.orbOfRemembranceKills)) / 100, 'MultiplierInfo')
             },
             { name: 'Gold Relic', value: 1 + (Number(params.daysSinceLastSample) * (2 + params.goldRelicBonus)) / 100 },
-            { name: 'Charm', value: 1 + (params.charmBonus) / 100 },
             { name: 'Vote', value: params.voteBonus },
             {
               name: 'Winter event',
@@ -104,7 +103,8 @@ const parsePrinter = (rawPrinter: any[], rawExtraPrinter: any[], charactersData:
 
 export const getPrinterMulti = (accountData: Account, charactersData: any[]) => {
   const goldRelic = isArtifactAcquired(accountData?.sailing?.artifacts, 'Gold_Relic');
-  const goldRelicBonus = goldRelic?.acquired === 6 ? goldRelic?.transcendentMultiplier : goldRelic?.acquired === 5
+  const goldRelicBonus = goldRelic?.acquired === 7 ? goldRelic?.verisimilitudeMultiplier
+    : goldRelic?.acquired === 6 ? goldRelic?.transcendentMultiplier : goldRelic?.acquired === 5
     ? goldRelic?.omnipotentMultiplier
     : goldRelic?.acquired === 4
       ? goldRelic?.sovereignMultiplier
@@ -115,14 +115,8 @@ export const getPrinterMulti = (accountData: Account, charactersData: any[]) => 
           : 0;
   const daysSinceLastSample = accountData?.accountOptions?.[125] ?? 0;
   const orbOfRemembranceKills = accountData?.accountOptions?.[138] ?? 0;
-  const divineKnights = charactersData?.filter((character) => checkCharClass(character?.class, CLASSES.Divine_Knight));
-  const highestKingOfRemembrance = divineKnights?.reduce((res, { flatTalents, addedLevels }) => {
-    const kingOfRemembrance = getTalentBonus(flatTalents, 'KING_OF_THE_REMEMBERED', false, false, addedLevels, false);
-    if (kingOfRemembrance > res) {
-      return kingOfRemembrance
-    }
-    return res;
-  }, 0);
+  const highestKingOfRemembrance = getHighestTalentAcrossCharacters(
+    charactersData, 'KING_OF_THE_REMEMBERED', getBestActiveCharacter(charactersData));
 
   // The game applies RiftSkillETC ungated here - it already returns its base 7 when the rift is too low
   const skillMasteryBonus = getSkillMasteryBonusByIndex(accountData?.totalSkillsLevels, accountData?.rift, 3);
@@ -138,8 +132,7 @@ export const getPrinterMulti = (accountData: Account, charactersData: any[]) => 
   const yetAnotherPrinterMulti = 1 + (legendTalentDays * legendTalentBonus) / 100;
   const extraPrinting = (1 + (Number(daysSinceLastSample) * (2 + goldRelicBonus)) / 100)
     * (1 + (highestKingOfRemembrance * lavaLog(orbOfRemembranceKills)) / 100)
-    * (1 + skillMasteryBonus / 100
-    ) * (1 + charmBonus / 100)
+    * (1 + (skillMasteryBonus + charmBonus) / 100)
     * voteBonus
     * (1 + (2 * Number(accountData?.accountOptions?.[323] ?? 0) * getEventShopBonus(accountData, 4)) / 100)
     * companionBonus
@@ -163,7 +156,7 @@ export const getPrinterMulti = (accountData: Account, charactersData: any[]) => 
     value: extraPrinting,
     expression: `(1 + (daysSinceLastSample * (2 + goldRelicBonus)) / 100)
 * (1 + (highestKingOfRemembrance * lavaLog(orbOfRemembranceKills)) / 100)
-* (1 + skillMasteryBonus / 100) * (1 + charmBonus / 100)
+* (1 + (skillMasteryBonus + charmBonus) / 100)
 * voteBonus
 * (1 + (2 * accountData?.accountOptions?.[323] * getEventShopBonus(accountData, 4)) / 100)
 * companionBonus

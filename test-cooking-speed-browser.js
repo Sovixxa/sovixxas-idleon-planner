@@ -15,9 +15,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  });
 
  await page.goto('http://localhost:7331/');
- await page.locator('#changeJsonBtn').click();
- const raw=JSON.parse(fs.readFileSync('../example json.txt','utf8'));
- await page.locator('#jsonInput').fill(JSON.stringify(raw));await page.locator('#parseBtn').click();
+ await page.locator('#fileInput').setInputFiles(path.join(__dirname,'..','example json.txt'));
  await page.waitForFunction(()=>/^(Save age|Imported):/.test(document.getElementById('qolFreshness').textContent),{},{timeout:60000});
 
 
@@ -50,4 +48,4 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  }
  assert.deepEqual(errors,[]);console.log('Meal speed browser audit: presets, character changes, ranked 100% shares, Clam Work, desktop and mobile pass.');
  }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exit(1)});
+})().catch(e=>{console.error(e.name,e.message.split('Call log:')[0]);process.exit(1)});

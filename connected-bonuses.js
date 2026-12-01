@@ -136,16 +136,28 @@ async function render(host,raw,data){
  const shell=host.firstElementChild;
  if(!raw||!Object.keys(data||{}).length){shell.innerHTML='<h2>All Account Bonuses</h2><p>Load your account save on Home to see bonuses from all connected systems.</p>';return;}
  let view='overview';let character=0;const totals={};let statQuery='';const bodyCache=new Map(),openGroups=new Set();
- shell.innerHTML='<div class="section-head"><div><p class="eyebrow">Your account · the whole picture</p><h2>All Account Bonuses</h2><p>Compact totals from your saved setup. Click a tile for its calculation and connected sources.</p></div></div><nav class="skill-tabs" aria-label="Account bonus views"><button type="button" class="skill-tab active" data-bonus-view="overview" aria-pressed="true">Overview</button><button type="button" class="skill-tab" data-bonus-view="data" aria-pressed="false">Readable data</button></nav><div class="connected-toolbar"><label class="connected-character">Character<select id="connectedTotalCharacter"></select></label><label class="connected-stat-search">Find a stat<input id="connectedStatSearch" type="search" placeholder="Damage, AFK, efficiency, EXP, capacity…"></label></div><div id="connectedTotals"></div><section id="connectedPopup" class="connected-popup" role="dialog" aria-modal="false" aria-labelledby="connectedPopupTitle" hidden></section><div id="connectedCatalogue"><p role="status">Loading every bonus system…</p></div>';
+ shell.innerHTML='<div class="section-head"><div><p class="eyebrow">Your account · the whole picture</p><h2>All Account Bonuses</h2><p>Compact totals from your saved setup. Click a tile for its calculation and connected sources.</p></div></div><nav class="skill-tabs" aria-label="Account bonus views"><button type="button" class="skill-tab active" data-bonus-view="overview" aria-pressed="true">Overview</button><button type="button" class="skill-tab" data-bonus-view="data" aria-pressed="false">Readable data</button></nav><div class="connected-toolbar"><label class="connected-character">Character<select id="connectedTotalCharacter"></select></label><label class="connected-stat-search">Find a stat<input id="connectedStatSearch" type="search" placeholder="Damage, AFK, efficiency, EXP, capacity…"></label></div><div id="connectedTotals"></div><section id="connectedPopup" class="connected-popup" role="dialog" aria-labelledby="connectedPopupTitle" popover="auto"><header class="planner-detail-header"><h3 id="connectedPopupTitle"></h3><button type="button" class="planner-detail-close" popovertarget="connectedPopup" popovertargetaction="hide" aria-label="Close bonus details" autofocus>×</button></header><div data-connected-popup-body></div></section><div id="connectedCatalogue"><p role="status">Loading every bonus system…</p></div>';
  const marker=shell.querySelector('#connectedCatalogue'),totalHost=shell.querySelector('#connectedTotals'),picker=shell.querySelector('#connectedTotalCharacter');
  marker.hidden=true;
  const names=raw.charNames||[];
  picker.innerHTML=names.map((name,id)=>`<option value="${id}">${esc(name)}</option>`).join('')||'<option value="0">Character 1</option>';
  let refreshCatalogue=()=>{},catalogueEntries=[];
- shell.querySelectorAll('[data-bonus-view]').forEach(button=>button.onclick=()=>{view=button.dataset.bonusView;shell.querySelectorAll('[data-bonus-view]').forEach(tab=>{tab.classList.toggle('active',tab===button);tab.setAttribute('aria-pressed',String(tab===button));});totalHost.hidden=view==='data';shell.querySelector('.connected-stat-search').hidden=view==='data';marker.hidden=false;closePopup();refreshCatalogue();});const popup=shell.querySelector('#connectedPopup');let popupTrigger=null;
- function closePopup(){popup.hidden=true;popup.innerHTML='';if(popupTrigger?.isConnected)popupTrigger.focus();}
- function openPopup(title,html,trigger){popupTrigger=trigger;popup.innerHTML=`<button class="secondary upgrade-close" data-close-connected aria-label="Close bonus details">Close</button><h3 id="connectedPopupTitle">${esc(title)}</h3>${html}`;popup.hidden=false;popup.querySelector('[data-close-connected]').onclick=closePopup;popup.querySelector('[data-close-connected]').focus();}
- popup.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();closePopup();}};
+ shell.querySelectorAll('[data-bonus-view]').forEach(button=>button.onclick=()=>{view=button.dataset.bonusView;shell.querySelectorAll('[data-bonus-view]').forEach(tab=>{tab.classList.toggle('active',tab===button);tab.setAttribute('aria-pressed',String(tab===button));});totalHost.hidden=view==='data';shell.querySelector('.connected-stat-search').hidden=view==='data';marker.hidden=false;closePopup();refreshCatalogue();});
+ const popup=shell.querySelector('#connectedPopup'),popupTitle=popup.querySelector('h3'),popupBody=popup.querySelector('[data-connected-popup-body]'),popupClose=popup.querySelector('.planner-detail-close');
+ function closePopup(){if(popup.matches(':popover-open'))popup.hidePopover();}
+ function openPopup(title,html,trigger){
+  const insidePopup=popup.contains(trigger);
+  if(!insidePopup){
+   closePopup();
+   trigger.focus({preventScroll:true});
+  }
+  popupTitle.textContent=title;
+  popupBody.innerHTML=html;
+  if(!insidePopup)popup.showPopover({source:trigger});
+  popup.scrollTop=0;
+  popupClose.focus({preventScroll:true});
+ }
+ popup.addEventListener('toggle',()=>{if(!popup.matches(':popover-open'))popupBody.replaceChildren();});
  function drawTotals(){if(!ready)return;for(const group of totalHost.querySelectorAll('[data-stat-group]')){if(group.open)openGroups.add(group.dataset.statGroup);else openGroups.delete(group.dataset.statGroup);}totalHost.innerHTML=totalsHtml(totals,character,statQuery,bodyCache,openGroups);}
  shell.querySelector('#connectedStatSearch').oninput=e=>{statQuery=e.target.value;drawTotals();};
  picker.onchange=()=>{character=Number(picker.value);closePopup();drawTotals();refreshCatalogue();};

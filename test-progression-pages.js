@@ -7,7 +7,13 @@ const teams=g.breedingTeams[0];assert(teams.arenaWave>=200);assert.equal(teams.s
 for(const key of ['petArena','shinyPets','upgradeVault','emperorBonuses'])for(const r of g[key]){assert(r.name&&r.effect);assert(!/undefined|NaN|[{}$]/.test(r.effect),key+': '+r.effect);assert(fs.existsSync(r.icon),r.icon);}
 assert(g.emperorBonuses.some(x=>x.next&&x.projection.includes('Next kill')));assert(g.emperorBonuses.some(x=>!x.next));
 assert.equal(g.tome.length,124);assert(g.tome.some(x=>x.status==='maxed'));assert(g.tome.filter(x=>x.status==='maxed').every(x=>x.bounded));assert(g.tome.every(x=>x.progress>=0&&x.progress<=1));
-assert(g.slab.length>1900);assert(g.slab.some(x=>x.status==='missing'));assert(g.slab.some(x=>x.name==='Copper Ore'&&x.status==='maxed'));
+const slabCatalog=require('./vendor/idleon-toolbox/data/website-data/slab.json');
+assert.deepEqual(g.slab.map(x=>x.id),slabCatalog);
+assert(g.slab.some(x=>x.status==='missing'));assert(g.slab.some(x=>x.name==='Copper Ore'&&x.status==='maxed'));
+for(const [id,name,status] of [['GemP37','Funny 2hr Feather','maxed'],['Quest112','Funny 2hr Slice','maxed'],['EquipmentCape23','Lovely Balloon','missing']]){
+ const item=g.slab.find(row=>row.id===id);
+ assert.equal(item.name,name);assert.equal(item.status,status);assert(fs.existsSync(item.icon),item.icon);
+}
 assert(g.slabGreenStacks.length>0);assert(g.slabGreenStacks.some(x=>x.level==='Greenstacked'));assert(g.slabGreenStacks.some(x=>x.level==='Not greenstacked'));assert(g.slabGreenStacks.every(x=>fs.existsSync(x.icon)));
 assert.equal(b.ProgressionModels.fmt(9e83),'9.00e83');assert.equal(b.ProgressionModels.fmt(100000000),'100M');assert.equal(b.ProgressionModels.fmt(25000),'25K');
 assert.equal(Object.keys(b.ProgressionModels.build(new Map())).length,0);

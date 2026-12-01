@@ -5,7 +5,7 @@ const guides={
  'Left Hand of Learning':['add','Maestro talents','Level Left Hand of Learning on Maestro. Its bonus depends on skill levels and which character is cooking. Raise talent caps with library books.'],
  'Cooking EXP meals':['add','Cooking meals','Discover and level meals with Cooking EXP bonuses. Meal amplifiers and your account meal cap determine their effective bonus.'],
  "Chef's Essentials":['add','Post Office','Spend boxes on Chef’s Essentials and raise its Cooking EXP reward. The saved character’s allocation applies.'],
- 'Cooking EXP cards':['add','Cards','Collect and upgrade cards whose effect is Cooking EXP gain. This Cooking-specific card pool uses account cards.'],
+ 'Cooking EXP cards':['add','Cards','Equip Mutated Mush for its Cooking EXP bonus. Stars, card-slot chips, and the card Legend Talent can increase it.'],
  'Apocalypse Chow':['add','Blood Berserker talents','Level Apocalypse Chow and finish its monster kill requirements on this character. EXP scales with qualifying Chows and effective talent level.'],
  'Tempestuous Emotions':['add','Warrior talents','Invest in Tempestuous Emotions. Library books and bonus talent levels raise its available strength.'],
  'Ladle statue':['add','Statues','Deposit Ladle statues and improve statue amplifiers. Statue levels have no fixed cap.'],
@@ -50,6 +50,7 @@ const guides={
 };
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>Number.isFinite(v)?v.toLocaleString(undefined,{maximumFractionDigits:2}):'—';
+const rateFmt=v=>Number.isFinite(v)&&v>=1e6?v.toExponential(2):fmt(v);
 const cache=new WeakMap();
 function calculate(raw){if(cache.has(raw))return cache.get(raw);const job=new Promise(resolve=>{let w,t;const finish=r=>{clearTimeout(t);w?.terminate();resolve(r);};try{w=new Worker('cooking-exp-worker.js');w.onmessage=e=>finish(e.data);w.onerror=()=>finish({error:true});t=setTimeout(()=>finish({error:true}),60000);w.postMessage(raw);}catch{finish({error:true});}});cache.set(raw,job);job.then(r=>{if(r.error)cache.delete(raw);});return job;}
 
@@ -59,10 +60,25 @@ function summarize(model,name){
  const progress=model?.progress?.[name]||{},cap=Number.isFinite(progress.cap)?progress.cap:null;
  return {values,min,max,progress,cap,maxed:cap!==null&&min!==null&&min>=cap-1e-8};
 }
+
+function renderRates(host, characters){
+ if(!characters?.length)return;
+ host.hidden=false;
+ host.innerHTML=`<h3>Cooking AFK rates</h3><p>Estimates for the saved loadouts at the Cooking station. Ladle rates are before the Post Office double-drop roll.</p>
+  <div class="cook-exp-rate-grid">${characters.map(character=>`<article class="cook-exp-rate">
+   <h4>${esc(character.name)}</h4>${character.expPerHour===null?'<p>Rate unavailable</p>':`<dl>
+    <div><dt>Cooking level</dt><dd>${fmt(character.level)}</dd></div>
+    <div><dt>AFK gains</dt><dd>${fmt(character.afk*100)}%</dd></div>
+    <div><dt>EXP / hour</dt><dd>${rateFmt(character.expPerHour)}</dd></div>
+    <div><dt>Base ladles / day</dt><dd>${rateFmt(character.ladlesPerDay)}</dd></div>
+    <div><dt>Double ladle chance</dt><dd>${fmt(character.doubleLadles)}%</dd></div>
+   </dl>`}</article>`).join('')}</div>`;
+}
+
 function mount(host,raw={}){
  let model=null,loading=true;
  const limits=root.CookingExpLimits.limits,characterSources=root.CookingExpLimits.characterSources;
- host.innerHTML=`<section class="artifact-chance cook-exp-account"><div class="exp-card" data-cook-exp-total role="status"><h3>Account-wide Cooking EXP</h3><p>Reading account progress…</p></div><div class="artifact-filters"><label>Find a source<input type="search" data-cook-exp-search placeholder="Search bonus, breakpoint or location…"></label><label>Show<select data-cook-exp-filter><option value="">All sources</option><option value="add">Cooking bonuses</option><option value="shared">All Skill EXP</option><option value="multi">Multipliers</option><option value="base">Base</option></select></label><label class="artifact-upgrades"><input type="checkbox" data-cook-exp-hide> Hide maxed bonuses</label><span data-cook-exp-count aria-live="polite"></span></div><div class="artifact-table-wrap"><table class="artifact-table"><thead><tr><th>Bonus / where to get it</th><th>Your account</th><th>Maximum / hard cap</th><th>Breakpoints / soft caps</th></tr></thead><tbody data-cook-exp-rows></tbody></table></div><details class="artifact-help"><summary>How to read account-wide progress</summary><p>Every source is listed once for the account. Shared bonuses show one value. Where active loadouts, talents or links differ, the account column shows the saved range across all characters; expand the source to see their values and saved levels. Ranges are not added into a fictional account EXP multiplier.</p><p>Maximum bonuses use current account amplifiers where available. A talent’s asymptote is not an attainable maximum. “No fixed cap” and “account-dependent” sources remain visible when hiding maxed bonuses. Loadout-dependent sources count as maxed only when every displayed value reaches the verified cap.</p><p>For an individual character, add the efficiency base, Cooking bonuses and shared All Skill EXP bonuses, then multiply by Cooking Knowledge, Skill EXP Meritocracy, Skillium Fancyson and Whale. The result has a 0.1× floor. Meal production, ladle yield and Cooking Mastery EXP are separate.</p></details></section>`;
+ host.innerHTML=`<section class="artifact-chance cook-exp-account"><div class="exp-card" data-cook-exp-total role="status"><h3>Account-wide Cooking EXP</h3><p>Reading account progress…</p></div><section class="exp-card" data-cook-exp-rates hidden></section><div class="artifact-filters"><label>Find a source<input type="search" data-cook-exp-search placeholder="Search bonus, breakpoint or location…"></label><label>Show<select data-cook-exp-filter><option value="">All sources</option><option value="add">Cooking bonuses</option><option value="shared">All Skill EXP</option><option value="multi">Multipliers</option><option value="base">Base</option></select></label><label class="artifact-upgrades"><input type="checkbox" data-cook-exp-hide> Hide maxed bonuses</label><span data-cook-exp-count aria-live="polite"></span></div><div class="artifact-table-wrap"><table class="artifact-table"><thead><tr><th>Bonus / where to get it</th><th>Your account</th><th>Maximum / hard cap</th><th>Breakpoints / soft caps</th></tr></thead><tbody data-cook-exp-rows></tbody></table></div><details class="artifact-help"><summary>How to read account-wide progress</summary><p>Every source is listed once for the account. Shared bonuses show one value. Where active loadouts, talents or links differ, the account column shows the saved range across all characters; expand the source to see their values and saved levels. Ranges are not added into a fictional account EXP multiplier.</p><p>Maximum bonuses use current account amplifiers where available. A talent’s asymptote is not an attainable maximum. “No fixed cap” and “account-dependent” sources remain visible when hiding maxed bonuses. Loadout-dependent sources count as maxed only when every displayed value reaches the verified cap.</p><p>For an individual character, add the efficiency base, Cooking bonuses and shared All Skill EXP bonuses, then multiply by Cooking Knowledge, Skill EXP Meritocracy, Skillium Fancyson and Whale. The result has a 0.1× floor. Meal production, ladle yield and Cooking Mastery EXP are separate.</p></details></section>`;
  const search=host.querySelector('[data-cook-exp-search]'),filter=host.querySelector('[data-cook-exp-filter]'),hide=host.querySelector('[data-cook-exp-hide]');
  const display=(value,kind)=>kind==='multi'?fmt(value)+'×':kind==='base'?fmt(value):`${value>=0?'+':''}${fmt(value*100)}%`;
  function paint(){
@@ -76,7 +92,10 @@ function mount(host,raw={}){
   }).join('')||'<tr><td colspan="4">No matching sources.</td></tr>';
   host.querySelector('[data-cook-exp-count]').textContent=rows.length+' sources';
  }
- search.oninput=filter.onchange=hide.onchange=paint;paint();calculate(raw).then(result=>{if(!host.isConnected)return;model=result;loading=false;paint();});
+ search.oninput=filter.onchange=hide.onchange=paint;
+ paint();
+ const rates=host.querySelector('[data-cook-exp-rates]');
+ calculate(raw).then(result=>{if(!rates.isConnected)return;model=result;loading=false;renderRates(rates,result.characters);paint();});
 }
 root.CookingExp={guides,mount,summarize};
 })(typeof window!=='undefined'?window:globalThis);

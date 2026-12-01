@@ -1,7 +1,7 @@
 // Gathering formulas transcribed from the supplied client: SkillStats,
 // HourlyKillRate, ChanceToHarvest and FishingToolkit. No resource multi-drop in EXP.
 import {getAllEff,getAllBaseSkillEff} from './vendor/idleon-toolbox/parsers/efficiency';
-import {getTalentBonus,getMaestroHand,mainStatMap} from './vendor/idleon-toolbox/parsers/talents';
+import {getHighestTalentAcrossCharacters,getTalentBonus,getMaestroHand,mainStatMap} from './vendor/idleon-toolbox/parsers/talents';
 import {getStatsFromGear,calculateItemTotalAmount} from './vendor/idleon-toolbox/parsers/items';
 import {getObolsBonus} from './vendor/idleon-toolbox/parsers/obols';
 import {getBubbleBonus,getVialsBonusByStat} from './vendor/idleon-toolbox/parsers/world-2/alchemy';
@@ -33,7 +33,8 @@ export function getSpelunkingRates(ch:any,characters:any[],account:any){
  const talents=[...(ch.flatTalents||[]),...(ch.flatStarTalents||[])];
  const talent=(index:number,y=false)=>{const t=talents.find(t=>Number(t.skillIndex)===index);return t?getTalentBonus(talents,t.name,y):0;};
  const efficiency=getSpelunkingEfficiency(ch,characters,account);
- const speed=spelunkingSpeed(talent(637)+(getStatsFromGear(ch,61,account).value||0)+getObolsBonus(ch.obols,bonuses.etcBonuses[61])+Math.round((getLabBonus(account.lab?.labBonuses,112)||0)/20)+getVialsBonusByStat(account.alchemy?.vials,'7spelunkspd')+(account.spelunking?.chapters?.[0]?.[2]?.bonus||0)+talent(237,true));
+ const pitOPagesSpeed=getHighestTalentAcrossCharacters(characters,"PIT_O'_PAGES",ch,true);
+ const speed=spelunkingSpeed(talent(637)+(getStatsFromGear(ch,61,account).value||0)+getObolsBonus(ch.obols,bonuses.etcBonuses[61])+Math.round((getLabBonus(account.lab?.labBonuses,112)||0)/20)+getVialsBonusByStat(account.alchemy?.vials,'7spelunkspd')+(account.spelunking?.chapters?.[0]?.[2]?.bonus||0)+pitOPagesSpeed);
  const multiplier=getSkillExpMulti('spelunking',ch,characters,account).value;
  const nodes=spelunkNodes.map(node=>{
   const planned={...ch,afkType:'SPELUNKING',mapIndex:node.map,currentMap:mapNames[node.map],targetMonster:node.id};

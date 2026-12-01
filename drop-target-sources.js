@@ -75,6 +75,13 @@ function build(parsed,save,id,M=root.PrayerMath){
   if(raw==null||raw===''||!Number.isFinite(from)||!Number.isFinite(to)||to<=from)return;
   candidates.push({id:path.join(':'),path,from,to,name:meta.name||path.join(' '),page:meta.page||'buffs',unit:'level',sources:[],requirements:[],...meta});
  }
+ function addArcade(index,upgrade,meta){
+  if(!upgrade?.active)return;
+  const purchase=root.StatTodoModel.arcadePurchase(Number(upgrade.level));
+  if(purchase)add(['ArcadeUpg',index],purchase.level,{...meta,page:'arcade',requirements:[
+   `Buy Lv ${purchase.level} in the active shop rotation using ${purchase.payment}.`,...(meta.requirements||[])
+  ]});
+ }
  if(!food.missing){
   add(food.path,Math.floor(food.capacity),{id:'food-fill',name:'Fill '+food.name+' to current food capacity',page:'goldFood',unit:'items',sources:['Golden Food'],foodFill:true,requirements:['Farm or move additional '+food.name+' into the existing food slot at '+food.loadAt+'. Current bank stock: '+number(food.bank)+'. Food is shared across characters; the planner does not move it.']});
   if(food.duplicates>1)notes.push('Multiple equipped foods have the DropRatez effect. Only the last matching slot contributes; this planner changes that slot only.');
@@ -99,8 +106,8 @@ function build(parsed,save,id,M=root.PrayerMath){
  const voteSources=['Vote','Golden Food','Shrine','Crop Depot'];
  const meritSources=[...voteSources,'DR Vial','Sigil','Starsign','Stamps','Owl','Equipment, Gallery & Hat Rack','BONUS DROP RATE equipment pool','DROP RATE MULTI equipment pool'];
  const voteRequirement='Only the saved active weekly bonuses apply. This does not change the server-selected Ballot or Meritocracy result; a different week can change the gain.';
- for(const [i,s] of (a.arcade?.shop||[]).entries())if(s.active&&s.effect?.includes('Meritocracy_Bonus'))add(['ArcadeUpg',i],Math.min(101,Number(s.level)+1),{name:'Arcade Meritocracy Bonus',page:'arcade',sources:meritSources,requirements:['Buy the next level in the active shop; level 101 requires Royal Balls.',voteRequirement]});
- const arcade=a.arcade?.shop?.[27];if(arcade?.active)add(['ArcadeUpg',27],Math.min(101,Number(arcade.level)+1),{name:'Arcade Drop Rate',page:'arcade',sources:['Arcade'],requirements:['Buy the next level in the active shop. Level 101 requires Royal Balls; earlier levels use Gold Balls.']});
+ for(const [i,s] of (a.arcade?.shop||[]).entries())if(s.effect?.includes('Meritocracy_Bonus'))addArcade(i,s,{name:'Arcade Meritocracy Bonus',sources:meritSources,requirements:[voteRequirement]});
+ addArcade(27,a.arcade?.shop?.[27],{name:'Arcade Drop Rate',sources:['Arcade']});
  for(const s of Object.values(a.alchemy?.bubbles||{}).flat()){
   if(!['DROPPIN_LOADS','SHIMMERON','CODFREY_RULZ_OK'].includes(s.bubbleName)||s.level<1)continue;
   const key=s.rawName?.replace(/^aUpgrades/,''),milestone=root.StatTodoModel.bubbleMilestone(s);
@@ -213,7 +220,7 @@ function build(parsed,save,id,M=root.PrayerMath){
  // Dependency audit: shared amplifiers are real upgrade paths even when their
  // descriptions do not mention drop rate. Every scenario is fully re-parsed.
  const prismaSources=['Bubble','Golden Food',...gearSources];
- for(const [i,u] of (a.arcade?.shop||[]).entries())if(u.active&&/Emperor_Bonuses|Prisma_Bonuses/.test(u.effect||''))add(['ArcadeUpg',i],Math.min(101,u.level+1),{name:'Arcade: '+clean(u.effect.replace(/^.*?_/,'')),page:'arcade',sources:/Emperor/.test(u.effect)?['Emperor','Summoning','Golden Food']:prismaSources,requirements:['Buy the next level in the active Arcade rotation. Level 101 requires Royal Balls. Existing rewards and Prisma assignments are preserved; their native caps and rounding still apply.']});
+ for(const [i,u] of (a.arcade?.shop||[]).entries())if(/Emperor_Bonuses|Prisma_Bonuses/.test(u.effect||''))addArcade(i,u,{name:'Arcade: '+clean(u.effect.replace(/^.*?_/,'')),sources:/Emperor/.test(u.effect)?['Emperor','Summoning','Golden Food']:prismaSources,requirements:['Uses saved rewards and Prisma assignments with their normal caps and rounding.']});
  for(const index of [40,45,58]){
   const u=a.tesseract?.upgrades?.find(s=>s.index===index);
   if(u?.unlocked)add(['Arcane',index],Math.min(u.x4,u.level+1),{name:clean(u.name),page:'tesseract',sources:index===40?['Starsign','Golden Food']:index===45?prismaSources:['Tesseract Map'],foodFill:index===40&&!food.missing,requirements:['Buy the next Tesseract level with the required Tachyons. Uses owned Seraph Cosmos, existing Prisma bubbles, or saved-map progress as applicable; no new unlock is assumed. Star-sign and Prisma caps are recalculated.'+(index===40?' If capacity grows, farm and equip the larger food stack.':'')]});

@@ -5,11 +5,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('http://localhost:7332/**',async route=>{const pathname=decodeURIComponent(new URL(route.request().url()).pathname);if(pathname.startsWith('/__'))return route.fulfill({contentType:'application/json',body:'{}'});const file=path.resolve(__dirname,'.'+(pathname==='/'?'/index.html':pathname));if(!file.startsWith(__dirname+path.sep)||!fs.existsSync(file)||fs.statSync(file).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({contentType:({'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png'})[path.extname(file)]||'application/octet-stream',body:fs.readFileSync(file)});});
 
- await page.goto('http://localhost:7332/');await page.locator('#quickNotesToggle').click();
- const raw=JSON.parse(fs.readFileSync('../example json.txt'));
- await page.locator('#jsonInput').fill(JSON.stringify(raw));await page.locator('#parseBtn').click();
+ await page.goto('http://localhost:7332/');await page.locator('#changeJsonBtn').click();
+ await page.locator('#fileInput').setInputFiles('../example json.txt');
+ await page.locator('#inputPanel').waitFor({state:'hidden'});
  await page.evaluate(()=>window.dispatchEvent(new CustomEvent('idleon:navigate',{detail:'farming'})));
  await page.locator('[data-w6-tab="ranks"]').click({timeout:60000});
+ assert.match(await page.getByText('Shared rank EXP',{exact:true}).locator('..').innerText(),/×/);
  await page.waitForFunction(()=>document.querySelector('[data-land-result]')?.textContent.includes('points planned'),{},{timeout:90000});
  await page.locator('[data-land-preset]').selectOption('farmingExp');
  await page.waitForFunction(()=>document.querySelector('[data-land-result]')?.textContent.includes('points planned'),{},{timeout:90000});

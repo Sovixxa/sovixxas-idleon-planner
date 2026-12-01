@@ -5,8 +5,9 @@
   let state=null,loadedExport=null,lastResult=null,currentArrangement=null,currentStats=null,calibration=null,lastNextMove=null,practice=null;
   let jellyReadyState=null,homeRosterSave=null,homeDecodedPlayers=[];
   let initialUpgradesPending=false,initialPracticePending=false;
-  let importRequest=0,routeFromHistory=false,activePage='home';
+  let importRequest=0,fileImportRequest=null,engineImportRequest=null,routeFromHistory=false,activePage='home';
   const SESSION_KEY='idleon-jelly-json-session-v3';
+  const SESSION_DRAFT_KEY='idleon-jelly-json-draft-v1';
   const OBS_KEY='idleon-jelly-observed-clear-v1';
   const REVIVE_KEY='idleon-jelly-revive-delay-v1';
   const TRAINING_KEY='idleon-jelly-training-playbook-v1';
@@ -20,12 +21,49 @@
     const panel=$('quickNotes'),input=$('quickNotesInput'),toggle=$('quickNotesToggle');
     if(!panel||!input||!toggle)return;
     const header=panel.querySelector('.quick-notes-head'),status=panel.querySelector('.quick-notes-status'),recovery=$('quickNotesRecovery');
-    let unsaved=false;
-    function saveNote(){
-      try{localStorage.setItem(QUICK_NOTES_KEY,input.value);unsaved=false;status.textContent='Saved locally';recovery.hidden=true;}
-      catch(_){unsaved=true;status.textContent='Not saved — browser storage is unavailable. Keep this tab open or download your note.';recovery.hidden=false;}
+    const retry=$('quickNotesRetry'),loadSaved=$('quickNotesLoadSaved');
+    let savedNote=null,unsaved=false,saveRequest=0;
+    function showSaved(note){
+      savedNote=note;unsaved=false;status.textContent='Saved locally';recovery.hidden=true;
     }
-    $('quickNotesRetry').addEventListener('click',saveNote);
+    function showRecovery(message,conflict=false){
+      unsaved=true;status.textContent=message;recovery.hidden=false;
+      retry.hidden=conflict;loadSaved.hidden=!conflict;
+    }
+    const storageError=()=>showRecovery('Not saved. Browser storage is unavailable. Retry or download your draft.');
+    function loadSavedNote(){
+      saveRequest++;
+      try{
+        const note=localStorage.getItem(QUICK_NOTES_KEY);
+        input.value=note??'';
+        showSaved(note);
+      }catch{storageError();}
+    }
+    function saveNote(){
+      const request=++saveRequest;
+      unsaved=true;
+      const write=()=>{
+        if(request!==saveRequest)return;
+        try{
+          const stored=localStorage.getItem(QUICK_NOTES_KEY),draft=input.value;
+          if((stored??'')===draft){showSaved(stored);return;}
+          if(stored!==savedNote){
+            showRecovery('Quick Notes changed elsewhere. Download your draft or load the saved note.',true);
+            return;
+          }
+          localStorage.setItem(QUICK_NOTES_KEY,draft);
+          showSaved(draft);
+        }catch{storageError();}
+      };
+      if(navigator.locks)navigator.locks.request('idleon-planner-qol-v1',write).catch(()=>{if(request===saveRequest)storageError();});
+      else write();
+    }
+    retry.addEventListener('click',saveNote);
+    loadSaved.addEventListener('click',loadSavedNote);
+    window.addEventListener('storage',event=>{
+      if(event.storageArea===localStorage&&(event.key===QUICK_NOTES_KEY||event.key===null)&&!unsaved)loadSavedNote();
+    });
+    window.addEventListener('idleon:quick-notes-restored',()=>{if(!unsaved)loadSavedNote();});
     $('quickNotesDownload').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([input.value],{type:'text/plain;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download='idleon-notes.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),0);});
     window.addEventListener('beforeunload',event=>{if(unsaved){event.preventDefault();event.returnValue='';}});
     const place=({x,y},save=false)=>{
@@ -44,7 +82,8 @@
       if(persist)try{localStorage.setItem(QUICK_NOTES_COLLAPSED_KEY,String(collapsed));}catch(_){/* storage is optional */}
     };
     try{
-      input.value=localStorage.getItem(QUICK_NOTES_KEY)||'';const preference=localStorage.getItem(QUICK_NOTES_COLLAPSED_KEY);setCollapsed(preference===null?window.innerWidth<=900:preference==='true',false);
+      savedNote=localStorage.getItem(QUICK_NOTES_KEY);input.value=savedNote??'';
+      const preference=localStorage.getItem(QUICK_NOTES_COLLAPSED_KEY);setCollapsed(preference===null?window.innerWidth<=900:preference==='true',false);
       const position=JSON.parse(localStorage.getItem(QUICK_NOTES_POSITION_KEY)||'null');
       if(Number.isFinite(position?.x)&&Number.isFinite(position?.y))place(position);
     }catch(_){setCollapsed(window.innerWidth<=900,false);status.textContent='Browser storage is unavailable.';}
@@ -72,7 +111,7 @@
     $('panelHome').classList.toggle('hidden',name!=='home');
     const tabs={optimizer:['tabOptimizer','panelOptimizer'],practice:['tabPractice','panelPractice'],upgrades:['tabUpgrades','panelUpgrades'],obstructions:['tabObstructions','panelObstructions'],doublers:['tabDoublers','panelDoublers'],bonuses:['tabBonuses','panelBonuses']};
     for(const [key,[button,panel]] of Object.entries(tabs)){
-      const active=key===name;$(button).classList.toggle('active',active);$(button).setAttribute('aria-selected',String(active));$(panel).classList.toggle('hidden',!active);
+      const active=key===name;$(button).classList.toggle('active',active);$(button).setAttribute('aria-selected',String(active));$(button).tabIndex=active?0:-1;$(panel).classList.toggle('hidden',!active);
     }
     if(name!=='practice'&&practice?.playing)stopPracticePlayback();
     for(const job of ['practice','upgrades'])if(name!==job&&jellyPanelJobs.has(job)){jellyPanelJobs.get(job)();if(job==='practice')initialPracticePending=true;else initialUpgradesPending=true;}
@@ -80,6 +119,18 @@
     if(name==='practice'&&initialPracticePending){initialPracticePending=false;refreshPracticeFevers();refreshPracticeCells();runPractice(true,true);}
     if(name==='doublers')renderJellyDoublers();
     if(name==='obstructions')renderJellyObstructions();
+  }
+  function handleTabKeys(event){
+    const {key,currentTarget,target}=event;
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(key))return;
+    const tabs=Array.from(currentTarget.querySelectorAll('button[role="tab"]:not(:disabled)'));
+    const index=tabs.indexOf(target);
+    if(index<0)return;
+    event.preventDefault();
+    const next=tabs[key==='Home'?0:key==='End'?tabs.length-1:(index+(key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
+    if(next===target)return;
+    next.focus();
+    next.click();
   }
   function renderJellyObstructions(){
     const all=E.obstructionRewards(state),query=$('jellyObstructionSearch').value.trim().toLowerCase(),filter=$('jellyObstructionFilter').value;
@@ -103,6 +154,7 @@
     shadowCaps:{title:'Shadow Caps',world:'Misc',copy:''},
     milkOpti:{title:'Milktimizer',world:'Misc',copy:''},
     communitySheets:{title:"Community Sheets",world:'Misc',copy:''},
+    creatorFeed:{title:'Creator Feed',world:'Misc',copy:'Recent YouTube uploads from IdleOn creators.'},
     greenstacks:{title:'Greenstacks',world:'Misc',copy:'Track storage stacks toward 10m items.'},
     qolRecommendations:{title:'QOL Recommendations',world:'Misc',copy:'Quality-of-life recommendations.'},
     equipment:{title:'Equipment',world:'Account',parent:'characters',copy:''},
@@ -110,7 +162,7 @@
     skills:{title:'Skills',world:'Optimizers',copy:'Plan skill gains and compare AFK progress.'},
     accountReview:{title:'Account Review',world:'Optimizers',copy:'Review saved progress and plan your next account milestones.'},
     bribes:{title:"Bribes",world:"World 1",copy:"Purchased bribes and account bonuses."},
-    mining:{title:'Mining',world:'World 1',copy:'Mining characters, ore targets, and gain planning will be modeled here.'},smithing:{title:'Smithing',world:'World 1',copy:'Smithing production and material targets will be planned here.',tabs:['forge','anvilUpgrades']},chopping:{title:'Chopping',world:'World 1',copy:'Chopping characters, log targets, and gain planning will be modeled here.'},forge:{title:'Forge & Anvil',world:'World 1',copy:'Forge bars, anvil production, and capacity planning will be modeled here.',parent:'smithing'},anvilUpgrades:{title:'Anvil Upgrades',world:'World 1',copy:'Per-character Anvil speed, XP, capacity, and point investment.',parent:'smithing'},forgeBonuses:{title:'Forge Bonuses',world:'World 1',copy:'Permanent Forge upgrade levels and effects.'},starSigns:{title:'Star Signs',world:'World 1',copy:'Unlocked, aligned, and infinite Star Sign bonuses.',tabs:['constellations']},constellations:{title:'Constellations',world:'World 1',copy:'Constellation completion and Star Chart points.',parent:'starSigns'},stampBonuses:{title:'Stamp Bonuses',world:'World 1',parent:'stamps'},stampCollection:{title:'Stamp Collection',world:'World 1',parent:'stamps'},stamps:{title:'Stamps',world:'World 1',copy:'Stamp costs, material requirements, and account-wide priority planning will be modeled here.'},statues:{title:'Statues',world:'World 1',copy:'Statue levels, deposits, and account-wide statue bonuses will be modeled here.'},dungeons:{title:'Dungeons',world:'World 1',copy:'Dungeon runs, cards, and reward planning will be modeled here.'},
+    mining:{title:'Mining',world:'World 1',copy:'Mining characters, ore targets, and gain planning will be modeled here.'},chopping:{title:'Chopping',world:'World 1',copy:'Chopping characters, log targets, and gain planning will be modeled here.'},forge:{title:'Forge',world:'World 1',copy:'Saved ores, oils, bars, and Forge upgrade costs.',tabs:['forgeBonuses','anvilUpgrades']},anvilUpgrades:{title:'Anvil Upgrades',world:'World 1',copy:'Per-character Anvil speed, XP, capacity, and point investment.',parent:'forge'},forgeBonuses:{title:'Forge Bonuses',world:'World 1',copy:'Permanent Forge upgrade levels and effects.',parent:'forge'},starSigns:{title:'Star Signs',world:'World 1',copy:'Unlocked, aligned, and infinite Star Sign bonuses.',tabs:['constellations']},constellations:{title:'Constellations',world:'World 1',copy:'Constellation completion and Star Chart points.',parent:'starSigns'},stampBonuses:{title:'Stamp Bonuses',world:'World 1',parent:'stamps'},stampCollection:{title:'Stamp Collection',world:'World 1',parent:'stamps'},stamps:{title:'Stamps',world:'World 1',copy:'Stamp costs, material requirements, and account-wide priority planning will be modeled here.'},statues:{title:'Statues',world:'World 1',copy:'Statue levels, deposits, and account-wide statue bonuses will be modeled here.'},dungeons:{title:'Dungeons',world:'World 1',copy:'Dungeon runs, cards, and reward planning will be modeled here.'},
     bubbleBonuses:{title:'Bubble Bonuses',world:'World 2',parent:'alchemy'},alchemyCollection:{title:'Bubble Collection',world:'World 2',parent:'alchemy'},alchemy:{title:'Alchemy',world:'World 2',copy:'Alchemy bubbles, vials, and material planning will be modeled here.',tabs:['alchemyCollection','bubbleBonuses','vials','sigils']},vials:{title:'Vials',world:'World 2',copy:'Alchemy vial levels and permanent bonuses.',parent:'alchemy'},sigils:{title:'Sigils',world:'World 2',copy:'Alchemy sigil charge, boosts, and bonuses.',parent:'alchemy'},votes:{title:'Weekly Votes',world:'World 2',copy:'The currently active weekly vote bonus.'},killroy:{title:'Killroy Prime',world:'World 2',copy:'Permanent bonuses earned through Killroy Prime.'},fishing:{title:'Fishing',world:'World 2',copy:'Fishing characters, catches, and gain planning will be modeled here.'},catching:{title:'Catching',world:'World 2',copy:'Catching characters, cards, and material targets will be modeled here.'},postOffice:{title:'Post Office',world:'World 2',copy:'Post Office boxes, points, and priority planning will be modeled here.',tabs:['poExtras']},poExtras:{title:'Post Office Extras',world:'World 2',copy:'Post Office completion, streak, and miscellaneous saved progression.',parent:'postOffice'},islandExpeditions:{title:'Island Expeditions',world:'World 2',copy:'Permanent bonuses earned from the expedition islands.'},arcade:{title:'Arcade',world:'World 2',copy:'Arcade ball upgrades and account bonus planning will be modeled here.'},obols:{title:'Obols',world:'World 2',copy:'Obol inventory, family and character layouts, and bonuses will be modeled here.'},
     construction:{title:'Construction',world:'World 3',copy:'Construction buildings, cogs, and build priorities will be planned here.',tabs:['shrines','printer','refinery']},refinery:{parent:'construction',title:'Refinery',world:'World 3',copy:'Refinery salts and production priorities.'},printer:{title:'3D Printer',world:'World 3',copy:'3D Printer samples, slots, and output.',parent:'construction'},worship:{title:'Worship',world:'World 3',copy:'Worship waves and account bonuses.',tabs:['towerDefense']},prayers:{title:'Prayers',world:'World 3',copy:'Prayer loadouts, benefits, and tradeoffs.',tabs:['prayerOptimizer']},prayerOptimizer:{parent:'prayers',title:'Optimizer',world:'World 3',copy:'Rank prayer loadouts by their net effect for a chosen activity.'},saltLick:{title:'Salt Lick',world:'World 3',copy:'Salt Lick levels and permanent account bonuses.'},shrines:{title:'Shrines',world:'World 3',copy:'Shrine levels, placement, and active bonuses.',parent:'construction'},deathNote:{title:'Death Note',world:'World 3',copy:'Monster kills, skull ranks, and multikill progression.'},atomCollider:{title:'Atom Collider',world:'World 3',copy:'Atom upgrade levels and permanent effects.'},armorSets:{title:'Armor Sets',world:'World 3',copy:'Armor Smithy sets and their permanent account bonuses.'},trapping:{title:'Traps',world:'World 3',copy:'Trapping critters, traps, and collection timing will be modeled here.'},towerDefense:{title:'TD',world:'World 3',copy:'Worship tower-defense setups, waves, and soul rewards will be modeled here.',parent:'worship'},equinox:{title:'Equinox',world:'World 3',copy:'Equinox challenges and permanent account bonus planning will be modeled here.'},
     lab:{title:'Lab',world:'World 4',copy:'Lab chip, jewel, and connection planning will be modeled here.'},breeding:{title:'Breeding',world:'World 4',copy:'Breeding pets, spices, and arena planning will be modeled here.',tabs:['breedingExp','petArena','arenaTeams','spiceTeams','shinyPets']},breedingExp:{title:'Breeding EXP',world:'World 4',parent:'breeding',copy:'Optimize egg hatching for breeding experience.'},shinyPets:{title:'Shiny Pets',world:'World 4',copy:'Account-wide bonuses from combined shiny pet levels.',parent:'breeding'},cooking:{title:'Cooking',world:'World 4',copy:'Cooking meals, kitchens, and recipe priorities will be modeled here.'},arenaTeams:{title:'Arena Setup',world:'World 4',parent:'breeding',copy:'Recommended pet arena teams and ability timing.'},spiceTeams:{title:'Best Spices',world:'World 4',parent:'breeding',copy:'Territory foraging teams and spice focus plans.'},petArena:{title:'Pet Arena',world:'World 4',copy:'Pet Arena teams, bonuses, and reward planning will be modeled here.',parent:'breeding'},rift:{title:'Rift',world:'World 4',copy:'Rift progression, rewards, and challenge planning will be modeled here.'},tome:{title:'Tome',world:'World 4',copy:'Tome rankings, completion score, and account bonuses.'},
@@ -119,16 +171,22 @@
     minehead:{title:'Minehead',world:'World 7',copy:'Minehead production and progression planning will be modeled here.'},spelunking:{title:'Spelunking',world:'World 7',copy:'Spelunking upgrades and route planning will be modeled here.'},research:{title:'Research',world:'World 7',copy:'Research nodes, observation layouts, and account bonus priorities will be modeled here.'},sushi:{title:'Sushi',world:'World 7',copy:'Unique Sushi unlocks and permanent effects.'},button:{title:'The Button',world:'World 7',copy:'Button press categories and their account bonuses.'},coral:{parent:'coralReef',title:'Coral',world:'World 7',copy:'Coral collection and upgrade planning will be modeled here.'},clamworks:{title:'Clamworks',world:'World 7',copy:'Clam work levels, promotions, and pearl bonuses.'},meritocracy:{title:'Meritocracy',world:'World 7',copy:'World 7 ballot bonuses and current selection.'},bigFish:{title:'Advice Fish',world:'World 7',copy:'Advice Fish levels and permanent bonuses.'},coralKid:{parent:'divinity',title:'Coral Kid',world:'World 7',copy:'Coral Kid upgrade levels and account bonuses.'},coralReef:{tabs:['dancingCoral'],title:'Coral Reef',world:'World 7',copy:'Daily coral progression and reef upgrades.'},dancingCoral:{parent:'coralReef',title:'Dancing Coral',world:'World 7',copy:'Purchased coral dances and permanent bonuses.'},minigames:{title:'Minigames',world:'Misc',tabs:['hoops','darts']},hoops:{parent:'minigames',title:'Hoops',world:'World 7',copy:'Hoops scores, levels, and permanent bonuses.'},darts:{parent:'minigames',title:'Darts',world:'World 7',copy:'Darts scores, levels, and permanent bonuses.'},zenithMarket:{title:'Zenith Market',world:'World 7',copy:'Zenith Cluster upgrades and permanent bonuses.'},nametags:{title:'Gallery',world:'World 7',copy:'Nametag and Trophy Gallery progress will be modeled here.'},legendTalents:{title:'Legend Talents',world:'World 7',copy:'Account-wide Legend Talent levels and bonuses.'},
     loadouts:{title:'Loadout Optimizer',world:'Optimizers',copy:'This cross-skill tool will compare gear, cards, talents, and gains for any selected character and skill.'},characters:{title:'Characters & Talents',world:'Account',tabs:['equipment'],copy:'Character classes, talent loadouts, and account-wide assignments will be modeled here.'},cards:{title:'Cards',world:'Account',copy:'Character card loadouts and the complete card collection.'},guilds:{title:'Guilds',world:'Account',copy:'Guild bonuses, tasks, and contribution planning.'},tasks:{title:'Tasks / Achievements / Merit Shop',world:'Account',copy:'World tasks, achievements, and merit purchases.'},events:{title:'Event Bonuses',world:'Account',copy:'Permanent bonuses earned from seasonal and limited events.'},eventShop:{title:'Event Shop',world:'Account',copy:'Permanent Event Shop purchases and missing rewards.'},familyBonuses:{title:'Family Bonuses',world:'Account',copy:'Class family bonuses calculated from the imported roster.'},gemShop:{title:'Gem Shop Upgrades',world:'Account',copy:'Permanent account upgrades purchased from the Gem Shop.'},friendBonuses:{title:'Friend Bonuses',world:'Account',copy:'Active bonuses received from other players.'},goldFood:{title:'Gold Food Bonuses',world:'Account',copy:'Golden foods, Beanstalk quantities, and their combined account bonuses.'},orion:{title:'Orion',world:'Clickers',copy:'Feather clicker progression and permanent account bonuses.'},poppy:{title:'Poppy',world:'Clickers',copy:'Fishing clicker progression and permanent account bonuses.'},bubba:{title:'Bubba',world:'Clickers',copy:'Bubba clicker progression and permanent account bonuses.'},masterclasses:{title:'Masterclasses',world:'Masterclasses',copy:'All four Masterclass progression systems and account bonuses.'},compass:{title:'Compass',world:'Masterclasses',copy:'Wind Walker Compass upgrades and bonuses.'},grimoire:{title:'Grimoire',world:'Masterclasses',copy:'Death Bringer Grimoire upgrades and bonuses.'},tesseract:{title:'Tesseract',world:'Masterclasses',copy:'Arcane Cultist Tesseract upgrades and bonuses.'},royalArmory:{title:'Royal Armory',world:'Masterclasses',copy:'Royal Guardian Armory, outposts, resources, statues, and Orblet Market.'},buffs:{title:'All Bonuses',world:'Bonuses',copy:'Search account bonuses across every decoded source.'},pets:{title:'Pets',world:'Misc',copy:'Owned, upgraded, and borrowed companions with their active bonuses.'},credits:{title:'Credits & Resources',world:'About',copy:'People, guides, and community resources that helped shape this planner.'}
   };
+  SKILL_PAGES.blueJellyMeals={title:'Blue Jellyfish meals',world:'World 4',copy:'Plan kitchen slots for the next daily reset.'};
   SKILL_PAGES.connectedBonuses={title:'All Account Bonuses',world:'Bonuses',copy:'Your calculated totals and the bonus systems behind them.'};
   SKILL_PAGES.weeklyBosses={title:'Weekly Bosses',world:'World 2',copy:'Weekly boss progress and rewards.'};
+  SKILL_PAGES.alchemyLiquids={title:'Liquids',world:'World 2',parent:'alchemy',copy:'Alchemy liquid balances, regeneration, and upgrades.'};
+  SKILL_PAGES.alchemy.tabs.push('alchemyLiquids');
+  SKILL_PAGES.pets.tabs=['petTournament','petMart','petRaids'];
+  SKILL_PAGES.petTournament={title:'Grand Tournament',world:'Misc',parent:'pets',copy:'Saved companion tournament matches, rank, and division.'};
+  SKILL_PAGES.petMart={title:'Pet Mart',world:'Misc',parent:'pets',copy:'Saved Pet Mart and Pet Mart+ prices and crystal balance.'};
+  SKILL_PAGES.petRaids={title:'Pet Raids',world:'Misc',parent:'pets',copy:'Saved raid registration and rewards.'};
   SKILL_PAGES.hatRack={title:'Hat Rack',world:'World 3',copy:'Hat Rack collection and bonuses.'};
+  SKILL_PAGES.capeVine={title:'Cape Vine',world:'World 4',copy:'Deposited capes, Golden Vines, and account bonuses.'};
   SKILL_PAGES.jsonCompare={title:"Compare JSONs",world:"Misc",copy:"Compare two JSON files and inspect changed values."};
   SKILL_PAGES.quests={title:'Quests',world:'Misc',copy:'World-by-world quest progress across your imported characters.'};
   SKILL_PAGES.menagerie={title:'Luminous Menagerie',world:'World 7',copy:'Missions, unlocks, boosts, and jellyfish progression.'};
   const BASELINES={
     mining:['Mine ore to raise efficiency and produce materials for tools, gear, stamps, and upgrades.','Efficiency, multi-ore chance, speed, tool tier, sample rate.','Compare ore targets, equipment, cards, star signs, and character assignment.'],
-    smithing:['Spend produced materials at the Anvil to craft equipment and tools.','Anvil production, points, recipes, material stock, tool upgrades.','Track craft requirements and route materials from gathering skills.'],
-    forge:['Smelt ore into bars through the Forge, then use bars for crafting and upgrades.','Ore input, bar queues, capacity, forge speed, output stock.','Flag bottleneck bars and calculate refill and collection timing.'],
     chopping:['Chop logs for crafting, alchemy, stamps, and construction-related demand.','Efficiency, chopping speed, multi-log chance, tool tier, sample rate.','Compare tree targets and the build that produces the best useful sample.'],
     stamps:['Collect and upgrade stamps for account-wide stat bonuses using coins and materials.','Unlocked stamps, current levels, upgrade costs, missing materials.','Rank affordable upgrades by their account-wide value per cost.'],
     statues:['Deposit statues for character and account-wide bonuses.','Statue levels, deposited progress, gold and onyx status, bonus values.','Show the next statue level and which statue upgrades are most useful.'],
@@ -190,16 +248,19 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     {label:'Hole',keys:['holeAllBonuses','holeFloors','holeWell','holeResources','holeDawgDen','holeBravery','holeBell','holeHarp','holeLamp','holeJustice','holeJars','holeWisdom','holeGambit','holeSanctum','holeFountain','holeCove']}
   ];
   const HOLE_VILLAGER_ICONS={hole:0,holeSchematics:1,holeMajik:2,holeMeasurements:3,holeStudies:4};
-  function routeName(){try{const key=decodeURIComponent(location.hash.slice(1).replace(/^\//,''));return key==='classExp'?'accountReview':key==='home'||key==='jelly'||Object.hasOwn(SKILL_PAGES,key)?key:null;}catch{return null;}}
+  const WORLD6_TAB_ROUTES={farming:{night:'nightMarket'},sneaking:{emporium:'jadeEmporium'}};
+  let pendingSkillTab=null;
+  function routeName(){try{const key=decodeURIComponent(location.hash.slice(1).replace(/^\//,''));return key==='classExp'?'accountReview':key==='smithing'?'forge':key==='home'||key==='jelly'||Object.hasOwn(SKILL_PAGES,key)?key:null;}catch{return null;}}
   function updateRoute(name){
-    const title=name==='home'?'Home':name==='jelly'?'Jelly Operator':SKILL_PAGES[name]?.title||'Home';
+    if(pendingSkillTab?.route!==name)pendingSkillTab=null;
+    const title=name==='home'||name==='dailies'?'Home':name==='jelly'?'Jelly Operator':SKILL_PAGES[name]?.title||'Home';
     const changed=name!==activePage;activePage=name;
     document.title=title+' — Sovixxa’s Idleon Planner';$('pageHeading').textContent=title;
     if(!routeFromHistory&&routeName()!==name)history.pushState(null,'','#/'+encodeURIComponent(name));
     if(changed){$('routeStatus').textContent=title+' page';if(document.activeElement?.matches('.side-link,.skill-tab'))$('pageHeading').focus({preventScroll:true});}
   }
   function selectSideNav(name){
-    if(name==='dailies'){name='home';if(routeName()==='dailies')history.replaceState(null,'','#/home');}
+    const showTimers=name==='dailies';
     clearTimeout($('worldContent')?.milkTimer);
     window.StatConnections?.dispose();
     window.LibraryPage?.dispose();
@@ -209,24 +270,43 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     window.SailingTrade?.dispose();
     window.Dashboard?.dispose();
     if(name==='coral')name='coralReef';
+    if(name==='smithing')name='forge';
+    if(location.hash==='#/smithing'||location.hash==='#smithing')history.replaceState(null,'','#/forge');
     if(name==='classExp')name='accountReview';
     if(location.hash==='#/classExp'||location.hash==='#classExp')history.replaceState(null,'','#/accountReview');
     if(name==='jelly'&&state?.hasJelly===false)name='accountReview';
     updateRoute(name);
+    if(showTimers)name='home';
     window.plannerQoL?.onNavigate(name);
     if(name!=='jelly'){stopSearch();cancelJellyPanels();initialUpgradesPending=true;initialPracticePending=true;if(practice?.playing)stopPracticePlayback();}
-    if(!state)$('workspace').classList.toggle('hidden',!['home','library','dailies','accountReview','skills','loadouts','statConnections','shadowCaps','trueDr','milkOpti','communitySheets','qolRecommendations','pocketWatches','equipment','characters','credits','connectedBonuses','greenstacks','jsonCompare'].includes(name));
+    const pageGroup=SKILL_PAGES[name]?.parent||name;
+    $('workspace').classList.remove('hidden');
 
-    const selected=SKILL_PAGES[name]?.parent||name;
+    const selected=name==='blueJellyMeals'?'cooking':pageGroup;
     for(const id of ['navHome','navJelly',...Object.keys(SKILL_PAGES).map(key=>'nav'+key[0].toUpperCase()+key.slice(1))]){const button=$(id);if(!button)continue;const active=id===('nav'+selected[0].toUpperCase()+selected.slice(1));button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
-    if(!['home','credits'].includes(name)&&window.PlannerFeatures?.toolsReady?.()===false){
+    const requiresSave=!state&&!['home','library','blueJellyMeals','accountReview','skills','loadouts','statConnections','shadowCaps','trueDr','milkOpti','communitySheets','creatorFeed','qolRecommendations','pocketWatches','equipment','characters','credits','connectedBonuses','greenstacks','jsonCompare','capeVine','rift','cooking','weeklyBosses','minehead','glimbo'].includes(name)&&!['alchemy','forge','pets'].includes(pageGroup);
+    if(requiresSave){
+      $('operationStatePanel').classList.add('hidden');$('jellyTabs').classList.add('hidden');
+      document.querySelector('.hero')?.classList.add('hidden');
+      document.querySelectorAll('.tab-panel').forEach(panel=>panel.classList.add('hidden'));
+      $('panelWorld').classList.remove('hidden');
+      const host=$('worldContent');host.dataset.page=name;host.decodeRequest=null;
+      host.innerHTML=`<section class="exp-card"><h2>${esc($('pageHeading').textContent)}</h2><p class="muted">Import your IdleOn save to see your account data here.</p><button type="button" class="primary" data-load-page-save>Load a save</button></section>`;
+      host.querySelector('[data-load-page-save]').onclick=()=>{
+        if($('inputPanel').classList.contains('hidden'))$('changeJsonBtn').click();
+        $('jsonInput').focus();
+      };
+      window.PlannerAnalytics?.page(name);
+      return;
+    }
+    if(window.PlannerFeatures?.toolsReady?.(name)===false){
       $('workspace').classList.remove('hidden');document.querySelectorAll('.tab-panel').forEach(panel=>panel.classList.add('hidden'));$('panelWorld').classList.remove('hidden');$('worldContent').replaceChildren();$('worldContent').dataset.page=name;
       const message=document.createElement('p');message.setAttribute('role','status');message.textContent='Loading page tools…';$('worldContent').append(message);
-      window.PlannerFeatures.loadTools().then(()=>{if(activePage===name)selectSideNav(name);}).catch(error=>{if(activePage!==name)return;message.textContent=error.message;const retry=document.createElement('button');retry.type='button';retry.textContent='Retry loading';retry.onclick=()=>selectSideNav(name);$('worldContent').append(retry);});return;
+      window.PlannerFeatures.loadTools(name).then(()=>{if(activePage===name)selectSideNav(name);}).catch(error=>{if(activePage!==name)return;message.textContent=error.message;const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent='Retry loading';retry.onclick=()=>selectSideNav(name);$('worldContent').append(retry);});return;
     }
     const jelly=name==='jelly';$('operationStatePanel').classList.toggle('hidden',!jelly);$('jellyTabs').classList.toggle('hidden',!jelly);
     document.querySelector('.hero')?.classList.toggle('hidden',name!=='home'&&!jelly);
-    if(name==='home'){selectWorkspaceTab('home');renderHomeActivities(true);renderHome();return;}
+    if(name==='home'){selectWorkspaceTab('home');window.homeBulletin?.showAccountTab(showTimers);window.homeBulletin?.refresh();renderHomeActivities(true);renderHome();return;}
     if(jelly){if(state&&jellyReadyState!==state){renderInitial();jellyReadyState=state;}selectWorkspaceTab('optimizer');return;}
     window.PlannerAnalytics?.page(name);
     document.querySelectorAll('.tab-panel').forEach(panel=>panel.classList.add('hidden'));$('panelWorld').classList.remove('hidden');renderWorldPage(name);
@@ -239,10 +319,11 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
   $('jellyObstructionFilter').addEventListener('change',renderJellyObstructions);
   $('tabDoublers').addEventListener('click',()=>{selectSideNav('jelly');selectWorkspaceTab('doublers');});
   $('tabBonuses').addEventListener('click',()=>{selectSideNav('jelly');selectWorkspaceTab('bonuses');});
+  $('jellyTabs').addEventListener('keydown',handleTabKeys);
   $('navHome').addEventListener('click',()=>selectSideNav('home'));
   $('navJelly').addEventListener('click',()=>selectSideNav('jelly'));
   for(const key of Object.keys(SKILL_PAGES))$('nav'+key[0].toUpperCase()+key.slice(1))?.addEventListener('click',()=>selectSideNav(window.plannerQoL?.resolvePage(key)||key));
-  window.addEventListener('idleon:navigate',event=>{const reviewPages={questUnlocks:'quests',sushiReview:'sushi',vialsReview:'vials',constructionReady:'construction',sailingReview:'sailing',cookingReview:'cooking',starsReview:'starSigns',storageReview:'home',worldGates:'rift'};if(reviewPages[event.detail])selectSideNav(reviewPages[event.detail]);else if(SKILL_PAGES[event.detail]||['home','jelly','classExp'].includes(event.detail))selectSideNav(event.detail);});
+  window.addEventListener('idleon:navigate',event=>{const reviewPages={questUnlocks:'quests',sushiReview:'sushi',vialsReview:'vials',constructionReady:'construction',sailingReview:'sailing',cookingReview:'cooking',starsReview:'starSigns',storageReview:'home',worldGates:'rift'};if(reviewPages[event.detail])selectSideNav(reviewPages[event.detail]);else if(SKILL_PAGES[event.detail]||['home','jelly','classExp','smithing'].includes(event.detail))selectSideNav(event.detail);});
   document.querySelectorAll('.side-group>span').forEach(label=>{
     label.parentElement.classList.add('collapsed');
     label.tabIndex=0;label.setAttribute('role','button');label.setAttribute('aria-expanded','false');
@@ -263,11 +344,15 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     return {timeMs:5200,runs:128,mixLimit:480,shortlist:64,screenRuns:2,refineRuns:12,refineCount:8,finalists:4,timingRuns:3,objectiveMode};
   }
   function currentReviveDelay(){return Math.max(0,Number($('reviveDelay')?.value)||0);}
-  function persistInput(){
+  function persistInput(draftOnly=false){
     try{
-      const text=$('jsonInput').value||(loadedExport?JSON.stringify(loadedExport):'');
-      if($('rememberTab').checked&&text)sessionStorage.setItem(SESSION_KEY,text);
-      else sessionStorage.removeItem(SESSION_KEY);
+      const remember=$('rememberTab').checked,draft=remember?$('jsonInput').value:'';
+      if(!draft)sessionStorage.removeItem(SESSION_DRAFT_KEY);
+      if(!draftOnly){
+        if(remember&&loadedExport)sessionStorage.setItem(SESSION_KEY,JSON.stringify(loadedExport));
+        else sessionStorage.removeItem(SESSION_KEY);
+      }
+      if(draft)sessionStorage.setItem(SESSION_DRAFT_KEY,draft);
     }catch(_){/* local-only convenience; ignore unavailable storage */}
   }
 
@@ -468,7 +553,7 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     return raw.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
   }
   function afkDuration(value){
-    const seconds=Number(value);if(!Number.isFinite(seconds)||seconds<0)return 'Not available';
+    const seconds=Number(value);if(value==null||!Number.isFinite(seconds)||seconds<0)return 'Not available';
     if(seconds<60)return Math.round(seconds)+'s';if(seconds<3600)return Math.floor(seconds/60)+'m';if(seconds<86400)return (seconds/3600).toFixed(seconds<36000?1:0)+'h';return (seconds/86400).toFixed(1)+'d';
   }
   function classIcon(classId){
@@ -494,36 +579,37 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     return {label:'Unknown activity',icon:'?',kind:'idle'};
   }
   function characterRows(){
-    const data=state?.rawData||{},names=Array.isArray(state?.rawRoot?.charNames)?state.rawRoot.charNames:[],parse=value=>{if(typeof value==='string')try{return JSON.parse(value);}catch{return null;}return value;},timeAway=parse(data.TimeAway)||{},savedAt=Number(timeAway.Player);let decodedPlayers=[];
+    const data=state?.rawData||{},names=Array.isArray(state?.rawRoot?.charNames)?state.rawRoot.charNames:[],parse=value=>{if(typeof value==='string')try{return JSON.parse(value);}catch{return null;}return value;},now=Date.now(),savedAt=window.PlannerSaveClock?.snapshotAt(loadedExport||state?.rawRoot||data,now);let decodedPlayers=[];
     decodedPlayers=homeDecodedPlayers;
     const ids=Object.keys(data).map(k=>{const m=k.match(/^AFKtarget_(\d+)$/);return m?Number(m[1]):null;}).filter(x=>x!=null).sort((a,b)=>a-b);
-    return ids.map(id=>{const lv=parse(data['Lv0_'+id]),level=Array.isArray(lv)?Math.round(Number(lv[0])||0):null,decodedPlayer=decodedPlayers.find(player=>Number(player?.playerID)===id)||decodedPlayers[id],rawTarget=data['AFKtarget_'+id],activity=activityFor(rawTarget,decodedPlayer),world=String(rawTarget||'').match(/^w(\d+)/i)?.[1],lastClaim=Number(data['PTimeAway_'+id]),seconds=Number.isFinite(savedAt)&&Number.isFinite(lastClaim)?Math.max(0,savedAt-lastClaim*1000):NaN,decodedTarget=decodedPlayer?.currentMonster,prettyTarget=decodedTarget?.details?.Name||decodedTarget?.details?.name||decodedTarget?.name||decodedTarget?.id;
+    return ids.map(id=>{const lv=parse(data['Lv0_'+id]),level=Array.isArray(lv)?Math.round(Number(lv[0])||0):null,decodedPlayer=decodedPlayers.find(player=>Number(player?.playerID)===id)||decodedPlayers[id],rawTarget=data['AFKtarget_'+id],activity=activityFor(rawTarget,decodedPlayer),world=String(rawTarget||'').match(/^w(\d+)/i)?.[1],seconds=window.PlannerSaveClock?.afkSeconds(savedAt,data['PTimeAway_'+id],now),decodedTarget=decodedPlayer?.currentMonster,prettyTarget=decodedTarget?.details?.Name||decodedTarget?.details?.name||decodedTarget?.name||decodedTarget?.id;
       return {id,name:names[id]||`Character ${id+1}`,target:humanTarget(prettyTarget||rawTarget),afk:afkDuration(seconds),level,classId:data['CharacterClass_'+id],classIcon:classIcon(data['CharacterClass_'+id]),activity,world};
     });
   }
   let homeActivitiesSave;
   function renderHomeActivities(force=false){
-    if(activePage!=='home')return;
+    if(activePage!=='dailies'||$('homeTimersPanel').hidden)return;
     const raw=loadedExport||state?.rawRoot||null,host=$('homeActivities');
     if(!force&&homeActivitiesSave===raw)return;
     homeActivitiesSave=raw;
-    if(window.PlannerFeatures?.toolsReady?.()===false){
+    if(window.PlannerFeatures?.toolsReady?.('homeTimers')===false){
       host.textContent='Loading your daily overview…';
-      window.PlannerFeatures.loadTools().then(()=>{if(activePage==='home')renderHomeActivities(true);}).catch(()=>{
-        if(activePage!=='home')return;
+      window.PlannerFeatures.loadTools('homeTimers').then(()=>{if(activePage==='dailies')renderHomeActivities(true);}).catch(()=>{
+        if(activePage!=='dailies'||$('homeTimersPanel').hidden)return;
         host.textContent='Daily overview could not load. ';
-        const retry=document.createElement('button');retry.textContent='Retry';retry.onclick=()=>renderHomeActivities(true);host.append(retry);
+        const retry=document.createElement('button');retry.type='button';retry.className='secondary';retry.textContent='Retry';retry.onclick=()=>renderHomeActivities(true);host.append(retry);
       });return;
     }
     window.Dashboard.render(host,raw||{});
   }
   function renderHome(){
     const raw=loadedExport||state?.rawRoot;
+    window.homeBulletin?.renderDailies(raw);
     if(raw&&homeRosterSave!==raw){homeRosterSave=raw;homeDecodedPlayers=[];window.BonusSystems.getRosterAsync(raw).then(players=>{if(homeRosterSave!==raw)return;homeDecodedPlayers=players;renderHome();}).catch(error=>console.warn('Could not decode roster activities.',error));}
     const rows=characterRows();
     renderHomeActivities();
     const fighting=rows.filter(x=>x.activity.kind==='fighting').length,skills=rows.length-fighting;
-    $('homeRosterSummary').innerHTML=rows.length?`<span><strong>${rows.length}</strong> characters</span><span><strong>${fighting}</strong> fighting</span><span><strong>${skills}</strong> elsewhere</span>`:'<span>No roster loaded</span>';
+    $('homeRosterSummary').innerHTML=rows.length?`<span><strong>${rows.length}</strong> characters</span><span><strong>${fighting}</strong> fighting</span><span><strong>${skills}</strong> elsewhere</span>`:'';
     $('characterDashboard').innerHTML=rows.map(row=>`<article class="character-card activity-${row.activity.kind}" style="--card-index:${row.id}"><header><div class="character-avatar" title="Class ${esc(row.classId??'—')}"><img src="assets/ClassIcons${esc(row.classId??0)}.png" alt="" data-image-fallback="avatar"><span hidden>${row.classIcon}</span></div><div class="character-identity"><h3>${esc(row.name)}</h3><strong>Lv. ${row.level??'—'}</strong></div>${row.world?`<span class="character-world">W${esc(row.world)}</span>`:''}</header><div class="character-timer"><span class="timer-icon">◷</span><strong>${esc(row.afk)}</strong><small>saved AFK</small></div><div class="character-assignment"><span class="assignment-icon">${row.activity.icon}</span><div><strong>${esc(row.activity.label)}</strong><small>${esc(row.target)}</small></div><span class="assignment-mark">${row.activity.kind==='fighting'?'⚔':row.activity.kind==='idle'?'—':'›'}</span></div></article>`).join('')||'<div class="home-empty"><strong>No character roster yet</strong><p>Load a full IdleOn save to populate this page.</p></div>';
     if(rows.length===11)$('characterDashboard').insertAdjacentHTML('beforeend','<article class="character-card character-placeholder"><span class="character-placeholder-mark" aria-hidden="true">?</span><h3>Character 12</h3><p>Will be added in 3–5 business years.<br><em>Maybe…</em></p></article>');
   }
@@ -533,11 +619,13 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
   }
   let constructionTab='buildings',selectedConstructionBuilding=0;
   function renderConstruction(){
+    const content=$('worldContent');
+    const focusedTab=content.contains(document.activeElement)&&document.activeElement.matches('[data-construction]');
     const parse=v=>{if(typeof v==='string'){try{return JSON.parse(v);}catch{return null;}}return v;},data=state?.rawData||{};
     const {rows,total}=window.Construction.evaluate(data,window.CONSTRUCTION_CATALOG||[]);
     const tabs=[['buildings','Buildings'],['cogs','Cogs'],['sampling','Sampling']];
     const capText=r=>r.capKnown?String(r.cap):`${r.cap}+ verified`;
-    $('worldContent').innerHTML=`<div class="section-head compact"><div><p class="eyebrow">World 3</p><h2>Construction</h2><p>Click a building for bonuses and ways to raise its cap.</p></div></div><nav class="skill-tabs" aria-label="Construction sections" role="tablist">${tabs.map(([id,label])=>`<button role="tab" aria-selected="${constructionTab===id}" class="skill-tab ${constructionTab===id?'active':''}" data-construction="${id}">${label}</button>`).join('')}</nav><div id="constructionContent"></div>`;
+    content.innerHTML=`<div class="section-head compact"><div><p class="eyebrow">World 3</p><h2>Construction</h2><p>Click a building for bonuses and ways to raise its cap.</p></div></div><nav class="skill-tabs" aria-label="Construction sections" role="tablist">${tabs.map(([id,label])=>`<button type="button" role="tab" id="constructionTab-${id}" aria-controls="constructionContent" aria-selected="${constructionTab===id}" tabindex="${constructionTab===id?0:-1}" class="skill-tab ${constructionTab===id?'active':''}" data-construction="${id}">${label}</button>`).join('')}</nav><div id="constructionContent" role="tabpanel" aria-labelledby="constructionTab-${constructionTab}" tabindex="0"></div>`;
     const host=$('constructionContent');
     if(constructionTab==='buildings'||constructionTab==='levels'){
       host.innerHTML=`<p class="muted">${rows.filter(r=>r.status==='Maxed').length} maxed · ${total??'?'} total building levels · Caps include unlocked account bonuses.</p>${constructionTab==='levels'?`<div class="construction-table"><table><thead><tr><th>Building</th><th>Level</th><th>Base</th><th>Your cap</th><th>Levels left</th></tr></thead><tbody>${rows.map(r=>`<tr><td><button class="construction-level-link" data-construction-building="${r.id}">${esc(r.name)}</button></td><td>${r.level??'?'}</td><td>${r.base}</td><td>${capText(r)}</td><td>${r.remaining===0?'Maxed':r.remaining??'Unverified'}</td></tr>`).join('')}</tbody></table></div>`:`<div class="construction-shelves">${[['Account buildings',rows.slice(0,9)],['Worship towers',rows.slice(9,18)],['Shrines',rows.slice(18,27)]].map(([title,group])=>`<section class="construction-shelf"><h3>${title}</h3><div class="construction-building-row">${group.map(r=>`<button type="button" class="construction-building ${r.status==='Maxed'?'is-maxed':''}" data-construction-building="${r.id}" title="${esc(r.name)} · Level ${r.level??'?'} / ${capText(r)} · ${esc(r.status)}"><span class="construction-ribbon">${r.status==='Maxed'?'MAX LV':r.level===0?'BUILD':`LV ${r.level??'?'}`}</span><img src="assets/ConTower${r.id}.png" alt="" loading="lazy"><small>${r.level??'?'} / ${r.capKnown?r.cap:'?'}</small><span>${esc(r.name)}</span></button>`).join('')}</div></section>`).join('')}</div>`}<section id="constructionBuildingDetail" class="exp-card construction-detail-dismissed" aria-live="polite"></section>`;
@@ -551,7 +639,21 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
       };
       host.querySelectorAll('[data-construction-building]').forEach(tile=>tile.onclick=()=>show(Number(tile.dataset.constructionBuilding)));
     }else if(constructionTab==='sampling'){window.Sampling.render(host,loadedExport||state?.rawRoot||data);}else if(constructionTab==='cogs'){window.CogBoard.render(host,data,state?.rawRoot||{});}else{const key=constructionTab==='cogs'?'CogOrder':'FlagUnlock',value=parse(data[key]),entries=Object.entries(value||{}).filter(([k])=>/^\d+$/.test(k));host.innerHTML=`<section class="exp-card"><h3>${constructionTab==='cogs'?'Cog layout':'Flag unlocks'}</h3><p>${entries.length?'Saved '+entries.length+' entries.':'No saved entries found.'}</p><p>Layout positions and effective bonuses still need decoding. The Building Levels tab reads your saved progress.</p></section>`;}
-    $('worldContent').querySelectorAll('[data-construction]').forEach(b=>b.onclick=()=>{constructionTab=b.dataset.construction;renderWorldPage('construction');});
+    const tabButtons=[...content.querySelectorAll('[data-construction]')];
+    tabButtons.forEach(button=>button.onclick=()=>{
+      constructionTab=button.dataset.construction;
+      renderWorldPage('construction');
+    });
+    content.querySelector('[aria-label="Construction sections"]').onkeydown=event=>{
+      const index=tabButtons.indexOf(event.target);
+      if(index<0||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+      event.preventDefault();
+      const next=event.key==='Home'?0:event.key==='End'?tabButtons.length-1:(index+(event.key==='ArrowLeft'?-1:1)+tabButtons.length)%tabButtons.length;
+      if(next===index)return;
+      tabButtons[next].focus();
+      tabButtons[next].click();
+    };
+    if(focusedTab)tabButtons.find(button=>button.dataset.construction===constructionTab)?.focus({preventScroll:true});
   }
   let selectedBribe=0;
   function renderBribes(){
@@ -708,8 +810,25 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     host.innerHTML='<div data-skills-panel="afkTester"></div>';
     window.AfkTester.render(host.querySelector('[data-skills-panel="afkTester"]'),state||{rawData:raw.data||raw,rawRoot:raw});
   }
+  function bindSkillTablist(tablist,route){
+    tablist.addEventListener('keydown',handleTabKeys);
+    for(const tab of tablist.querySelectorAll('[data-skill-tab],[data-hole-group]')){
+      const isGroup=Object.hasOwn(tab.dataset,'holeGroup');
+      const destination=tab.dataset.holeGroup||tab.dataset.skillTab;
+      const selected=tab.getAttribute('aria-selected')==='true';
+      tab.tabIndex=selected?0:-1;
+      tab.addEventListener('click',()=>{
+        if(selected&&destination===route)return;
+        if(document.activeElement===tab)pendingSkillTab={route:destination,isGroup};
+        selectSideNav(destination);
+      });
+      if(selected&&pendingSkillTab?.route===route&&pendingSkillTab.isGroup===isGroup){
+        pendingSkillTab=null;
+        if(document.activeElement===$('pageHeading')||document.activeElement===document.body)tab.focus({preventScroll:true});
+      }
+    }
+  }
   function renderWorldPage(name){
-    if(name==='dailies'){$('worldContent').dataset.page=name;window.Dashboard.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
     const page=SKILL_PAGES[name];if(!page)return;
     $('worldContent').dataset.page=name;
     const decodeRequest={};$('worldContent').decodeRequest=decodeRequest;
@@ -725,7 +844,31 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     if(name==='jsonCompare'){window.JsonCompare.render($('worldContent'),()=>loadedExport||state?.rawRoot||null);return;}
     if(name==='loadouts'){window.Loadouts.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
     $('worldContent').classList.toggle('jar-page',name==='holeJars');
-    const addSubtabs=()=>{const parentKey=page.parent||name,parent=SKILL_PAGES[parentKey],keys=[parentKey,...(parent.tabs||[])];if(keys.length<2)return;const head=$('worldContent').querySelector('.section-head,.bonus-system-hero,.divinity-hero,.talent-hero');if(parentKey==='hole'){if($('worldContent').querySelector('.hole-tab-stack'))return;const activeGroup=HOLE_TAB_GROUPS.find(group=>group.keys.includes(name))||HOLE_TAB_GROUPS[0],stack=document.createElement('div');stack.className='hole-tab-stack';stack.innerHTML=`<nav class="skill-tabs hole-group-tabs" role="tablist" aria-label="The Hole groups">${HOLE_TAB_GROUPS.map(group=>`<button class="skill-tab${group===activeGroup?' active':''}" data-hole-group="${esc(group.keys[0])}" role="tab" aria-selected="${group===activeGroup}">${esc(group.label)}</button>`).join('')}</nav><nav class="skill-tabs hole-section-tabs${activeGroup.label==='Villagers'?' hole-villager-tabs':''}" role="tablist" aria-label="${esc(activeGroup.label)} sections">${activeGroup.keys.map(key=>`<button class="skill-tab${key===name?' active':''}" data-skill-tab="${esc(key)}" role="tab" aria-selected="${key===name}">${HOLE_VILLAGER_ICONS[key]!=null?`<span class="hole-portrait"><img src="assets/HoleUIvillager${HOLE_VILLAGER_ICONS[key]}.png" alt=""></span>`:''}<span>${esc(key==='hole'?'Explore':SKILL_PAGES[key].title)}</span></button>`).join('')}</nav>`;head?.insertAdjacentElement('afterend',stack);stack.querySelectorAll('[data-hole-group]').forEach(button=>button.onclick=()=>selectSideNav(button.dataset.holeGroup));stack.querySelectorAll('[data-skill-tab]').forEach(button=>button.onclick=()=>selectSideNav(button.dataset.skillTab));return;}const nav=document.createElement('nav');nav.className='skill-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label',`${parent.title} sections`);nav.innerHTML=keys.map(key=>`<button class="skill-tab${key===name?' active':''}" data-skill-tab="${esc(key)}" role="tab" aria-selected="${key===name}">${esc(SKILL_PAGES[key].title)}</button>`).join('');if(parentKey==='coralReef')$('worldContent').prepend(nav);else head?.insertAdjacentElement('afterend',nav);nav.querySelectorAll('[data-skill-tab]').forEach(button=>button.onclick=()=>selectSideNav(button.dataset.skillTab));};
+    const addSubtabs=()=>{
+      const parentKey=page.parent||name,parent=SKILL_PAGES[parentKey],keys=[parentKey,...(parent.tabs||[])];
+      if(keys.length<2)return;
+      const host=$('worldContent'),head=host.querySelector('.section-head,.bonus-system-hero,.divinity-hero,.talent-hero');
+      if(!head&&parentKey!=='coralReef')return;
+      if(parentKey==='hole'){
+        if(host.querySelector('.hole-tab-stack'))return;
+        const activeGroup=HOLE_TAB_GROUPS.find(group=>group.keys.includes(name))||HOLE_TAB_GROUPS[0];
+        const stack=document.createElement('div');
+        stack.className='hole-tab-stack';
+        stack.innerHTML=`<nav class="skill-tabs hole-group-tabs" role="tablist" aria-label="The Hole groups">${HOLE_TAB_GROUPS.map(group=>`<button type="button" class="skill-tab${group===activeGroup?' active':''}" data-hole-group="${esc(group.keys[0])}" role="tab" aria-selected="${group===activeGroup}">${esc(group.label)}</button>`).join('')}</nav>
+          <nav class="skill-tabs hole-section-tabs${activeGroup.label==='Villagers'?' hole-villager-tabs':''}" role="tablist" aria-label="${esc(activeGroup.label)} sections">${activeGroup.keys.map(key=>`<button type="button" class="skill-tab${key===name?' active':''}" data-skill-tab="${esc(key)}" role="tab" aria-selected="${key===name}">${HOLE_VILLAGER_ICONS[key]!=null?`<span class="hole-portrait"><img src="assets/HoleUIvillager${HOLE_VILLAGER_ICONS[key]}.png" alt=""></span>`:''}<span>${esc(key==='hole'?'Explore':SKILL_PAGES[key].title)}</span></button>`).join('')}</nav>`;
+        head.insertAdjacentElement('afterend',stack);
+        for(const tablist of stack.children)bindSkillTablist(tablist,name);
+        return;
+      }
+      const nav=document.createElement('nav');
+      nav.className='skill-tabs';
+      nav.setAttribute('role','tablist');
+      nav.setAttribute('aria-label',`${parent.title} pages`);
+      nav.innerHTML=keys.map(key=>`<button type="button" class="skill-tab${key===name?' active':''}" data-skill-tab="${esc(key)}" role="tab" aria-selected="${key===name}">${esc(SKILL_PAGES[key].title)}</button>`).join('');
+      if(parentKey==='coralReef')host.prepend(nav);
+      else head.insertAdjacentElement('afterend',nav);
+      bindSkillTablist(nav,name);
+    };
     $('worldContent').bonusAfterRender=addSubtabs;
     if(name==='gamingPalette'){window.PaletteDoublers.render($('worldContent'),loadedExport||state?.rawRoot||{});addSubtabs();return;}
     if(name==='menagerie'){window.Menagerie.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
@@ -746,29 +889,57 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     if(['statues','dungeons','obols','printer','prayers','hole','holeTrench','holeCove'].includes(name)){window.RemainingWorlds.render($('worldContent'),name,state?.rawData||{},loadedExport||state?.rawRoot||{});addSubtabs();return;}
     if(name==='library'){window.LibraryPage.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
     if(name==='construction'){renderConstruction();addSubtabs();return;}
-    if(name==='worship'){window.Worship.render($('worldContent'),state?.rawData||{});addSubtabs();return;}
+    if(name==='worship'){window.Worship.render($('worldContent'),state?.rawData||{},loadedExport||state?.rawRoot||{});addSubtabs();return;}
+    if(name==='anvilUpgrades'){window.ForgeProduction.renderAnvil($('worldContent'),loadedExport||state?.rawRoot||{},addSubtabs);return;}
     if(name==='towerDefense'){window.Worship.renderTD($('worldContent'),state?.rawData||{});addSubtabs();return;}
     if(name==='armorSets'){window.ArmorSets.render($('worldContent'),state?.rawData||{});return;}
     if(['vials','sigils','votes','killroy','saltLick','shinyPets','upgradeVault','gamingPalette','emperorBonuses','compass','grimoire','tesseract','orion','poppy','bubba','starSigns','constellations','shrines','deathNote','forgeBonuses','anvilUpgrades','islandExpeditions','poExtras','atomCollider','eventShop','familyBonuses','gemShop','friendBonuses','holeAllBonuses','holeMonuments','holeSchematics','holeMajik','holeStudies','holeMeasurements','holeFloors','holeBravery','holeJustice','holeWisdom','holeSanctum','holeBell','holeWell','holeFountain','holeResources','holeHarp','holeLamp','holeDawgDen','holeJars','holeGambit','clamworks','meritocracy','bigFish','coralKid','coralReef','dancingCoral','hoops','darts','zenithMarket','sushi','button','legendTalents'].includes(name)){window.BonusSystems.render($('worldContent'),name,loadedExport||state?.rawRoot||{});addSubtabs();return;}
     if(name==='lab'){window.Lab.render($('worldContent'),state?.rawData||{},state?.rawRoot||{});return;}
+    if(name==='blueJellyMeals'){
+      const host=$('worldContent');
+      window.Cooking.render(host,state?.rawData||{},state?.rawRoot||{},'Blue Jellyfish');
+      host.scrollIntoView({block:'start'});
+      return;
+    }
     if(['breeding','cooking','rift'].includes(name)){window.World4.render($('worldContent'),name,state?.rawData||{},state?.rawRoot||{});return;}
     if(name==='divinity'){window.Divinity.render($('worldContent'),state?.rawData||{},state?.rawRoot||{},addSubtabs);return;}
     if(name==='sailing'||name==='gaming'){window.World5.render($('worldContent'),name,state?.rawData||{},loadedExport||state?.rawRoot||{},name==='gaming'?addSubtabs:undefined);return;}
     if(name==='tome'||name==='slab'){window.ProgressionPages.render($('worldContent'),name,loadedExport||state?.rawRoot||{});return;}
     if(name==='equinox'){window.Equinox.render($('worldContent'),state?.rawData||{});return;}
-    if(name==='farming'||name==='sneaking'||name==='summoning'){window.World6.render($('worldContent'),name,state?.rawData||{},loadedExport||state?.rawRoot||{});return;}
+    if(['farming','sneaking','summoning','nightMarket','jadeEmporium'].includes(name)){
+      const host=$('worldContent'),kind=page.parent||name,routes=WORLD6_TAB_ROUTES[kind];
+      const reservedViews=Object.keys(routes||{});
+      const initialView=reservedViews.find(tab=>routes[tab]===name)||(routes&&routeName()===name?history.state?.world6Tab:undefined);
+      function tabChanged(tab,previousTab){
+        const next=routes[tab]||kind;
+        if(next!==activePage){
+          if(routeName()===activePage)history.replaceState({...history.state,world6Tab:previousTab},'');
+          updateRoute(next);
+          host.dataset.page=next;
+          window.plannerQoL?.onNavigate(next);
+          window.PlannerAnalytics?.page(next);
+        }
+        if(routeName()===next)history.replaceState({...history.state,world6Tab:tab},'');
+      }
+      window.World6.render(host,kind,state?.rawData||{},loadedExport||state?.rawRoot||{},{initialView,reservedViews,onTabChange:routes?tabChanged:undefined});
+      return;
+    }
     if(name==='beanstalk'){afterDecode(()=>window.Beanstalk.render($('worldContent'),state?.rawData||{},state?.rawRoot||{}),()=>window.BeanValueEngine.calculateAsync(loadedExport||state.rawRoot));return;}
-      if(name==='minehead'||name==='glimbo'||name==='spelunking'||name==='research'||name==='coral'){window.World7.render($('worldContent'),name,state?.rawData||{});addSubtabs();return;}
+      if(name==='minehead'||name==='glimbo'||name==='spelunking'||name==='research'||name==='coral'){window.World7.render($('worldContent'),name,state?.rawData||{},loadedExport||state?.rawRoot);addSubtabs();return;}
     if(name==='trapping'){window.TrapsPage.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
-    if(name==='weeklyBosses'){$('worldContent').innerHTML=`<div class="section-head compact"><div><p class="eyebrow">${esc(page.world)}</p><h2>${esc(page.title)}</h2></div></div><section class="panel"><h3>Not yet implemented</h3><p>${name==='trapping'?'Trap placements, catches, and collection timing':'Weekly boss progress and rewards'} are not connected to your save yet.</p></section>`;return;}
+    if(name==='forge'){window.ForgeProduction.render($('worldContent'),loadedExport||state?.rawRoot||{},addSubtabs);return;}
+    if(name==='weeklyBosses'){window.WeeklyBosses.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
+    if(name==='alchemyLiquids'){window.AlchemyLiquids.render($('worldContent'),loadedExport||state?.rawRoot||{},addSubtabs);return;}
     if(name==='hatRack'){window.HatRack.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
-    if(name==='nametags'){window.Gallery.render($('worldContent'),state?.rawData||{});return;}
+    if(name==='capeVine'){window.CapeVine.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
+    if(name==='nametags'){window.Gallery.render($('worldContent'),loadedExport||state?.rawRoot||state?.rawData||{});return;}
     if(name==='cards'){window.CardsPage.render($('worldContent'),state?.rawData||{},state?.rawRoot||{});return;}
     if(name==='characters'){window.CharacterTalents.render($('worldContent'),state?.rawData||{},state?.rawRoot||{});return;}
     if(name==='guilds'||name==='tasks'||name==='events'){window.AccountPages.render($('worldContent'),name,state?.rawData||{},state?.rawRoot||{});return;}
     if(name==='buffs'){const host=$('worldContent'),rawRoot=state?.rawRoot||{};host.innerHTML='<section class="bonus-system-empty"><h2>Loading account bonuses…</h2><p>The save is being decoded in the background.</p></section>';window.BonusSystems.getRowsAsync(rawRoot).then(()=>{if(host.dataset.page==='buffs'&&host.decodeRequest===decodeRequest)window.MiscBuffs.render(host,state?.rawData||{},rawRoot);}).catch(error=>{if(host.dataset.page==='buffs'&&host.decodeRequest===decodeRequest)host.innerHTML=`<section class="bonus-system-empty"><h2>Could not decode this save</h2><p>${esc(error?.message||String(error))}</p></section>`;});return;}
     if(name==='quests'){const host=$('worldContent'),rawRoot=loadedExport||state?.rawRoot||{},token={};host.questRequest=token;host.questRender=null;host.innerHTML='<section class="bonus-system-empty"><h2>Loading quests…</h2><p>Quest progress is being decoded in the background.</p></section>';window.QuestsPage.prepare(rawRoot).then(()=>{if(host.dataset.page==='quests'&&host.questRequest===token)window.QuestsPage.render(host,rawRoot);}).catch(error=>{if(host.dataset.page==='quests'&&host.questRequest===token)host.innerHTML=`<section class="bonus-system-empty"><h2>Could not decode quests</h2><p>${esc(error?.message||String(error))}</p></section>`;});return;}
-    if(name==='pets'){window.PetsPage.render($('worldContent'),state?.rawData||{},loadedExport||state?.rawRoot||{});return;}
+    if(name==='pets'){window.PetsPage.render($('worldContent'),state?.rawData||{},loadedExport||state?.rawRoot||{},addSubtabs);return;}
+    if(['petTournament','petMart','petRaids'].includes(name)){window.PetActivities.render($('worldContent'),name,loadedExport||state?.rawRoot||{},addSubtabs);return;}
     if(name==='goldFood'){window.GoldFood.render($('worldContent'),state?.rawData||{},state?.rawRoot||{});return;}
     if(name==='trueDr'){window.TrueDr.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
     if(name==='statConnections'){window.StatConnections.render($('worldContent'),loadedExport||state?.rawRoot||{});return;}
@@ -827,6 +998,10 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
       window.CommunitySheets.render($('worldContent'));
       return;
     }
+    if(name==='creatorFeed'){
+      window.CreatorFeed.render($('worldContent'));
+      return;
+    }
     if(name==='credits'){
       const resources=[['Legends of Idleon','Game, artwork, terminology, and the systems represented by this planner.','https://www.legendsofidleon.com/'],['IdleOn Wiki','Community-maintained reference for items, monsters, skills, maps, and mechanics.','https://idleon.wiki/wiki/Main_Page'],['DigitalTQ IdleOn Guides','Statue sources, crystal farming mechanics, respawn bonuses, and progression references.','https://www.digitaltq.com/wiki/idleon/statue-farming-guide'],['Games Finder IdleOn Guides','Cross-checking for statue farming locations and character setups.','https://gameslikefinder.com/article/idleon-statues-guide/'],['Idleon.guide','Active statue setups and direct-drop versus crystal-farming guidance.','https://idleon.guide/statue-farming/']];
       const sheets=[['Antho & Arkh’s IdleOn Spreadsheet','World-grouped statue farming, active locations, statue value, and statue drop multipliers.','https://docs.google.com/spreadsheets/d/1IcxwlHKPcw57PJxOWmtCJTP2Iv6ubdRSEwzMjbH476U/edit?gid=510141304#gid=510141304'],["AlmostPsycho's Sampling Sheet (Updated Version of Herus old sheet)",'Sampling setups and reference configurations.','https://docs.google.com/spreadsheets/d/1at-y9t5ohYky33nOLoSxHYeyRX-3T91paj-nTSHrB3c/edit?gid=1149427600#gid=1149427600'],['Weekly Boss Rotations','Weekly boss rotations and character planning reference.','https://docs.google.com/spreadsheets/d/1z1P2ouvYhe2pryWoF0kIQE7QichYpJt1GaPPos-e-aw/htmlview?ouid=100192538871121683136&usp=sheets_home&ths=true&pru=AAABnvRY65A*74Ik4AaZgon0T7BqbOmu6w#']];
@@ -848,11 +1023,11 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     if(name==='bubbleBonuses'){window.BubbleBonuses.render($('worldContent'),loadedExport||state?.rawRoot||{},addSubtabs);return;}
     if(name==='alchemyCollection'){renderAlchemy();addSubtabs();$('worldContent').insertAdjacentHTML('afterbegin','<button class="secondary" id="backBubbleOptimizer">← Bubble optimizer</button>');$('backBubbleOptimizer').onclick=()=>window.dispatchEvent(new CustomEvent('idleon:navigate',{detail:'alchemy'}));return;}
     const parentKey=page.parent||name,parent=SKILL_PAGES[parentKey],tabKeys=[parentKey,...(parent.tabs||[])];
-    const tabs=tabKeys.length>1?`<nav class="skill-tabs" role="tablist" aria-label="${esc(parent.title)} sections">${tabKeys.map(key=>`<button class="skill-tab${key===name?' active':''}" data-skill-tab="${esc(key)}" role="tab" aria-selected="${key===name}">${esc(SKILL_PAGES[key].title)}</button>`).join('')}</nav>`:'';
+    const tabs=tabKeys.length>1?`<nav class="skill-tabs" role="tablist" aria-label="${esc(parent.title)} pages">${tabKeys.map(key=>`<button type="button" class="skill-tab${key===name?' active':''}" data-skill-tab="${esc(key)}" role="tab" aria-selected="${key===name}">${esc(SKILL_PAGES[key].title)}</button>`).join('')}</nav>`:'';
     const baseline=BASELINES[name]||[page.copy,'Save data mapping will be added here.','Planning tools will follow after the baseline data view.'];
     $('worldContent').innerHTML=`<div class="section-head compact"><div><p class="eyebrow">${esc(page.world)}</p><h2>${esc(parent.title)}</h2><p>${esc(parent.copy)}</p></div></div>${tabs}<section class="skill-baseline"><article><span class="baseline-kicker">How it works</span><p>${esc(baseline[0])}</p></article><article><span class="baseline-kicker">What this page will track</span><p>${esc(baseline[1])}</p></article><article><span class="baseline-kicker">Planner baseline</span><p>${esc(baseline[2])}</p></article></section>`;
     $('worldContent').insertAdjacentHTML('beforeend',window.ExpTabs.worldInfo(name,state));
-    $('worldContent').querySelectorAll('[data-skill-tab]').forEach(button=>button.addEventListener('click',()=>selectSideNav(button.dataset.skillTab)));
+    if(tabs)bindSkillTablist($('worldContent').querySelector('.skill-tabs'),name);
   }
 
   function trainingContext(goal=$('objectiveMode').value){
@@ -979,42 +1154,98 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
     $('calibrationNote').textContent='Damage calibration runs when you start Optimize Jelly or Train playbook.';
   }
 
-  function loadText(text,restored=false,live=false){
-    const request=++importRequest;
+  function setImportLoading(loading){
+    $('parseBtn').disabled=loading;
+    $('parseBtn').textContent=loading?'Loading account tools…':'Parse JSON';
+  }
+
+  function finishEngineImport(request){
+    if(request===null||engineImportRequest!==request)return;
+    engineImportRequest=null;
+    setImportLoading(false);
+  }
+
+  function finishFileImport(request){
+    if(request===null||fileImportRequest!==request)return;
+    fileImportRequest=null;
+    window.dispatchEvent(new Event('idleon:import-finished'));
+  }
+
+  function loadText(text,restored=false,live=false,request=++importRequest,restoredDraft=''){
+    if(request!==importRequest)return false;
+    if(fileImportRequest!==request)finishFileImport(fileImportRequest);
+    finishEngineImport(engineImportRequest);
     clearFail();
-    $('parseBtn').disabled=false;$('parseBtn').textContent='Parse JSON';
     if(window.PlannerFeatures&&!window.PlannerFeatures.engineReady()){
       try{E.parseInput(text);}catch(error){fail(error.message);return false;}
-      if(!restored&&!live)window.PlannerLiveConnection?.disconnect();
-      $('parseBtn').disabled=true;$('parseBtn').textContent='Loading account tools…';
-      return window.PlannerFeatures.loadEngine().then(()=>{if(request!==importRequest)return false;$('parseBtn').disabled=false;$('parseBtn').textContent='Parse JSON';return loadText(text,restored,live);}).catch(error=>{if(request===importRequest)fail(error.message);return false;}).finally(()=>{if(request===importRequest){$('parseBtn').disabled=false;$('parseBtn').textContent='Parse JSON';}});
+      engineImportRequest=request;
+      setImportLoading(true);
+      return window.PlannerFeatures.loadEngine().then(()=>loadText(text,restored,live,request,restoredDraft)).catch(error=>{if(request===importRequest)fail(error.message);return false;}).finally(()=>finishEngineImport(request));
     }
     try{
       const nextState=E.parseInput(text),nextExport=nextState.rawRoot;
+      window.OutpostETA?.observe(nextExport);
       if(!restored&&!live)window.PlannerLiveConnection?.disconnect();
-      const returnPage=typeof window!=='undefined'?window.plannerQoL?.lastPage():null;
-      stopSearch();cancelJellyPanels();state=nextState;loadedExport=nextExport;window.OutpostETA?.observe(nextExport);$('workspace').classList.remove('hidden');$('jsonInput').value='';persistInput();$('inputPanel').classList.add('hidden');$('changeJsonBtn').classList.remove('hidden');routeFromHistory=true;selectSideNav('home');renderHome();
+      const returnPage=activePage==='dailies'?'dailies':window.plannerQoL?.lastPage();
+      stopSearch();cancelJellyPanels();state=nextState;loadedExport=nextExport;
+      $('workspace').classList.remove('hidden');$('jsonInput').value=restoredDraft;persistInput();
+      $('inputPanel').classList.toggle('hidden',!restoredDraft);$('changeJsonBtn').classList.toggle('hidden',!!restoredDraft);
+      routeFromHistory=true;selectSideNav('home');renderHome();
       $('navJelly').disabled=state.hasJelly===false;$('navJelly').title=state.hasJelly===false?'Jelly Operator data is not available in this export. Other account pages still work.':'';
       if(!live)$('workspace').scrollIntoView({behavior:'smooth',block:'start'});
       if(typeof window!=='undefined'){window.plannerQoL?.onImport(nextExport);if(returnPage&&returnPage!=='home')selectSideNav(returnPage);}
-      routeFromHistory=false;history.replaceState(null,'','#/'+encodeURIComponent(activePage));
+      routeFromHistory=false;history.replaceState(routeName()===activePage?history.state:null,'','#/'+encodeURIComponent(activePage));
       if(!restored)window.PlannerAnalytics?.event('save_import_succeeded');
       return true;
     }catch(e){routeFromHistory=false;if(!restored)window.PlannerAnalytics?.event('save_import_failed');fail(e?.message||String(e));return false;}
   }
 
+  const canApplySave=()=>!$('parseBtn').disabled&&fileImportRequest===null;
   window.PlannerLiveBridge={
-    canApply:()=>!$('parseBtn').disabled,
-    canAutoApply:()=>!$('parseBtn').disabled&&(!state||window.plannerQoL?.lastPage()==='home')&&!document.hidden&&!document.querySelector('dialog[open]')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!$('jsonInput').value.trim(),
+    canApply:canApplySave,
+    canAutoApply:()=>canApplySave()&&(!state||window.plannerQoL?.lastPage()==='home')&&!document.hidden&&!document.querySelector('dialog[open]')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!$('jsonInput').value.trim(),
     apply:raw=>loadText(JSON.stringify(raw),true,true)
   };
 
   $('parseBtn').addEventListener('click',()=>loadText($('jsonInput').value));
-  $('clearBtn').addEventListener('click',()=>{stopSearch();cancelJellyPanels();importRequest++;$('parseBtn').disabled=false;$('parseBtn').textContent='Parse JSON';window.OutpostETA?.clear();window.PlannerLiveConnection?.disconnect();window.Dashboard?.dispose();stopPracticePlayback();practice=null;$('worldContent').decodeRequest=null;$('worldContent').dataset.page='';$('worldContent').innerHTML='';state=null;loadedExport=null;lastResult=null;currentArrangement=null;$('jsonInput').value='';$('workspace').classList.add('hidden');$('inputPanel').classList.remove('hidden');$('changeJsonBtn').classList.add('hidden');clearFail();try{sessionStorage.removeItem(SESSION_KEY);}catch(_){}});
+  $('clearBtn').addEventListener('click',()=>{
+    importRequest++;
+    finishFileImport(fileImportRequest);
+    finishEngineImport(engineImportRequest);
+    stopSearch();cancelJellyPanels();window.OutpostETA?.clear();window.PlannerLiveConnection?.disconnect();window.Dashboard?.dispose();stopPracticePlayback();
+    practice=null;state=null;loadedExport=null;lastResult=null;currentArrangement=null;
+    $('worldContent').decodeRequest=null;$('worldContent').dataset.page='';$('worldContent').replaceChildren();
+    $('jsonInput').value='';$('fileInput').value='';$('inputPanel').classList.remove('hidden');$('changeJsonBtn').classList.add('hidden');
+    $('navJelly').disabled=false;$('navJelly').title='';
+    clearFail();window.plannerQoL?.clear();
+    persistInput();
+    selectSideNav(activePage);
+  });
   $('changeJsonBtn').addEventListener('click',()=>{$('inputPanel').classList.remove('hidden');$('changeJsonBtn').classList.add('hidden');$('jsonInput').focus();});
-  $('rememberTab').addEventListener('change',persistInput);
-  $('jsonInput').addEventListener('input',()=>{if($('rememberTab').checked)persistInput();});
-  $('fileInput').addEventListener('change',async e=>{const f=e.target.files?.[0];try{if(!f)return;const text=await f.text();$('jsonInput').value=text;await loadText(text);}catch(err){fail(err?.message||String(err));}finally{window.dispatchEvent(new Event('idleon:import-finished'));}});
+  $('rememberTab').addEventListener('change',()=>persistInput());
+  $('jsonInput').addEventListener('input',()=>{
+    importRequest++;
+    finishFileImport(fileImportRequest);
+    finishEngineImport(engineImportRequest);
+    if($('rememberTab').checked)persistInput(true);
+  });
+  $('fileInput').addEventListener('change',async e=>{
+    const file=e.target.files?.[0];
+    if(!file){if(fileImportRequest===null)window.dispatchEvent(new Event('idleon:import-finished'));return;}
+    const request=++importRequest;
+    fileImportRequest=request;
+    e.target.value='';
+    finishEngineImport(engineImportRequest);
+    clearFail();
+    try{
+      const text=await file.text();
+      if(request!==importRequest)return;
+      $('jsonInput').value=text;
+      if($('rememberTab').checked)persistInput(true);
+      await loadText(text,false,false,request);
+    }catch(error){if(request===importRequest)fail(error?.message||String(error));}
+    finally{finishFileImport(request);}
+  });
   $('searchQuality').addEventListener('change',()=>{if(state){$('solverStatus').textContent='Search quality changed. Re-run Optimize for a new timed search.';}});
   $('objectiveMode').addEventListener('change',()=>{
     const mode=$('objectiveMode').value;
@@ -1305,23 +1536,32 @@ SKILL_PAGES.holeFloors={title:'Floors',world:'World 5',copy:'All 18 Hole caverns
 
   // Background tabs must not occupy the browser's limited localhost connections.
   window.plannerQoL=window.PlannerQoL?.init({pages:SKILL_PAGES,navigate:selectSideNav});
-  $('clearBtn').addEventListener('click',()=>window.plannerQoL?.clear());
+  window.homeBulletin=window.HomeBulletin?.init($('panelHome'),timers=>selectSideNav(timers?'dailies':'home'));
   function restoreRoute(){const name=routeName()||'home';routeFromHistory=true;try{selectSideNav(name);}finally{routeFromHistory=false;}}
   window.addEventListener('popstate',restoreRoute);
   window.addEventListener('hashchange',()=>{if(routeName()!==activePage)restoreRoute();});
   document.querySelector('.skip-link').addEventListener('click',event=>{event.preventDefault();$('pageHeading').focus();$('pageHeading').scrollIntoView({block:'start'});});
   const initialPage=routeName()||window.plannerQoL?.lastPage()||'home';
-  history.replaceState(null,'','#/'+encodeURIComponent(initialPage));restoreRoute();
+  history.replaceState(routeName()===initialPage?history.state:null,'','#/'+encodeURIComponent(initialPage));restoreRoute();
   window.PlannerLiveReload?.start({badge:$('liveBadge'),beforeReload:persistInput,canReload:()=>!(window.plannerQoL?.lastPage()==='royalArmory'&&document.querySelector('[data-mc-tab=outpostEta][aria-selected=true], [data-mc-tab=talentPlan][aria-selected=true]'))});
 
   try{
     const observed=sessionStorage.getItem(OBS_KEY);if(observed)$('observedTime').value=observed;
     const revive=sessionStorage.getItem(REVIVE_KEY);if(revive&&$('reviveDelay'))$('reviveDelay').value=revive;
   }catch(_){}
-  try{fetch('/__status',{cache:'no-store'}).then(r=>r.json()).then(x=>{if(x.autoPull){$('liveBadge').textContent='GIT LIVE';$('liveBadge').title='This localhost server checks the connected Git repo for updates and hot-reloads changes.';}}).catch(()=>{});}catch(_){}
+  if(!window.PlannerFeatureBundles&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
+    fetch('/__status',{cache:'no-store'}).then(r=>r.json()).then(x=>{if(x.autoPull){$('liveBadge').textContent='GIT LIVE';$('liveBadge').title='This localhost server checks the connected Git repo for updates and hot-reloads changes.';}}).catch(()=>{});
+  }
 
   try{
-    const saved=sessionStorage.getItem(SESSION_KEY);
-    if(saved){$('rememberTab').checked=true;$('jsonInput').value=saved;setTimeout(()=>loadText(saved,true),0);}
+    const saved=sessionStorage.getItem(SESSION_KEY),draft=sessionStorage.getItem(SESSION_DRAFT_KEY)||'';
+    if(saved||draft){
+      $('rememberTab').checked=true;$('jsonInput').value=draft||saved;
+      if(draft){$('inputPanel').classList.remove('hidden');$('changeJsonBtn').classList.add('hidden');}
+      if(saved){
+        const request=++importRequest;
+        setTimeout(()=>loadText(saved,true,false,request,draft),0);
+      }
+    }
   }catch(_){/* no-op */}
 })();

@@ -16,7 +16,18 @@ const next=q.snapshot({...raw,data:{...raw.data,Lv0_0:[101]}},{vials:[{name:'Via
 assert.equal(first.savedAt,now-3600000);assert.deepEqual(q.compare(first,next).map(c=>c.kind),['Unlocked','Completed','Level gained']);
 assert.equal(q.compare(first,{...next,account:'Bob'}).length,0);assert.equal(q.compare(next,next).length,0);
 assert.equal(q.snapshot({data:{}},{},now).savedAt,null);
+const unnamed=q.snapshot({Lv0_0:[100]},{},now);
+const anotherUnnamed=q.snapshot({Lv0_0:[101]},{},now+1000);
+assert.equal(unnamed.account,null);
+assert.deepEqual(q.compare(unnamed,anotherUnnamed),[],'Nameless exports must not share account history');
+assert.deepEqual(q.compare({...unnamed,account:'unnamed-export'},{...anotherUnnamed,account:'unnamed-export'}),[],'Legacy nameless snapshots are also isolated');
+const native={data:JSON.stringify({TimeAway:{GlobalTime:(now-3600000)/1000,Player:(now-7200000)/1000}})};
+assert.equal(q.snapshot(native,{},now).savedAt,now-3600000,'The save clock uses the native snapshot rather than the active character time');
 assert.throws(()=>q.validate({goals:[{name:'bad'}]}));assert.throws(()=>q.validate(JSON.parse('{"notes":{"__proto__":"bad"}}')));
 assert.throws(()=>q.validate({pages:{cards:{invalid:{}}}}));assert.throws(()=>q.validate({tasks:[{id:'a',name:'A',repeat:'daily',done:'yesterday'}]}));
 assert.equal(q.validate({notes:{cards:'My notes'},favorites:['cards']}).notes.cards,'My notes');
+const oldLongNote='x'.repeat(100001);
+const oldSettings=q.validate({notes:{cards:oldLongNote},favorites:['cards']});
+assert.equal(oldSettings.notes.cards,oldLongNote,'Long notes saved by earlier builds are retained');
+assert.deepEqual(oldSettings.favorites,['cards']);
 console.log('Planner QoL: reset boundaries, snapshots, account isolation, milestones, and backup validation OK');

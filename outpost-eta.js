@@ -14,7 +14,12 @@ function setupSignature(raw,full=false){
 function snapshot(raw,catalog=root.OUTPOST_ETA_DATA){
  const d=parse(raw?.data)||raw||{},maps=parse(d.RoyalMaps),g=parse(d.RoyalG)||[],levels=parse(g[2])||[],time=num(parse(d.TimeAway)?.GlobalTime);
  const identity=JSON.stringify(raw?.charNames||raw?.accountCreateTime||Object.keys(d).filter(k=>/^CharacterClass_/.test(k)).map(k=>[k,d[k]]));
- const assignments=[];for(let w=0;w<8;w++){const types=parse(g[6+2*w])||[],targets=parse(g[7+2*w])||[];types.forEach((t,i)=>{if(Number(t)===4)assignments.push(Number(targets[i]));});}
+ const assignments=[];
+ for(let w=0;w<8;w++){
+  const types=parse(g[6+2*w])||[],targets=parse(g[7+2*w])||[];
+  if(!Array.isArray(types))throw new Error('Royal Guardian assignments in this export are invalid.');
+  types.forEach((t,i)=>{if(Number(t)===4)assignments.push(Number(targets[i]));});
+ }
  const characters=Object.keys(d).filter(k=>/^CharacterClass_/.test(k)&&Number(d[k])===16).map(k=>Number(d['CurrentMap_'+k.split('_')[1]]));
  const fingerprint=JSON.stringify([levels,g[23],assignments,characters,setupSignature(raw)]);
  const unlocked=1+levels.slice(2,9).reduce((sum,v)=>sum+(Number(v)||0),0);

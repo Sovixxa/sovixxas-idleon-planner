@@ -1,1 +1,33 @@
 .w4-controls{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin:8px 0;font-size:.75rem}.w4-controls button{padding:3px 10px}.w4-controls select{width:auto;padding:4px}.w4-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.w4-tile{min-width:0;padding:6px;display:flex;align-items:center;flex-direction:column;gap:5px;background:#21182b;border:1px solid #594367;border-radius:5px;color:#eee}.w4-tile img{width:35px;height:35px;object-fit:contain;image-rendering:pixelated}.w4-tile span{font-size:.7rem;line-height:1.2;overflow-wrap:anywhere}.w4-tile strong{font-size:.7rem;color:#d9b9ef}.w4-tile small{font-size:.6rem;color:#aaa}.w4-zero{opacity:.5}.w4-rift{grid-template-columns:repeat(4,minmax(0,1fr))}.w4-rift-number{font-size:.85rem;color:#b399fc}.w4-task{padding:9px;font-size:.75rem;background:#ffffff05;border-radius:5px}.w4-detail{position:fixed;z-index:85;right:18px;bottom:18px;width:min(390px,calc(100vw - 36px));max-height:65vh;overflow:auto;background:#191421;border:1px solid #a67bd0;padding:16px;box-shadow:0 12px 40px #000b}.w4-detail[hidden]{display:none}.w4-detail button{float:right}.w4-detail p{font-size:.8rem}@media(max-width:600px){.w4-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.w4-rift{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.w4-mastery,.w4-rift-rewards{margin-top:18px}
+.w4-mastery h3,.w4-mastery p,.w4-rift-rewards h3{margin:0}
+.w4-mastery .section-head,.w4-rift-rewards .section-head{margin-bottom:8px}
+.w4-rift-progress{appearance:none;display:block;width:100%;height:6px;margin:0 0 8px;border:0;border-radius:5px;overflow:hidden;background:#352344}
+.w4-rift-progress::-webkit-progress-bar{background:#352344}
+.w4-rift-progress::-webkit-progress-value{background:#b586e8}
+.w4-rift-progress::-moz-progress-bar{background:#b586e8}
+.w4-mastery-grid,.w4-rift-rewards .w4-rift{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.w4-rift-rewards .w4-rift .w4-tile{min-height:0;padding:8px;gap:4px}
+.w4-rift-rewards .w4-rift .w4-tile img{width:35px;height:35px}
+.w4-rift-popup{position:fixed;inset:auto 18px 18px auto;box-sizing:border-box;width:min(340px,calc(100vw - 36px));max-height:calc(100dvh - 36px);overflow:auto;margin:0;padding:14px;border:1px solid #a67bd0;border-radius:9px;background:#20152b;color:#eee5f7;box-shadow:0 12px 40px #000b;font-size:.8rem;line-height:1.5;overflow-wrap:anywhere;scrollbar-color:#795497 #20152b}
+.w4-rift-popup::backdrop{background:transparent}
+.w4-rift-popup header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.w4-rift-popup h3{margin:0;font-size:1rem}
+.w4-rift-popup p{margin:8px 0 0;white-space:pre-line}
+.w4-rift-popup [data-rift-detail-status]{color:#d9b9ef}
+.w4-rift-popup [data-rift-detail-status]:empty{display:none}
+.w4-rift-popup button.secondary{padding:2px 8px;background:#352344;border:1px solid #674881;border-radius:6px;color:#eee5f7;font-size:1.2rem;line-height:1.2}
+.w4-mastery-tiers{display:grid;gap:5px;margin:8px 0 0}
+.w4-mastery-tiers div{padding:5px 8px;border-radius:5px;background:#352344}
+.w4-mastery-tiers dt{color:#d9b9ef;font-size:.72rem}
+.w4-mastery-tiers dd{margin:0}
+.w4-egg-rack{margin:12px 0;padding:10px;border:1px solid #624775;border-radius:7px;background:#22172d}
+.w4-egg-rack header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.w4-egg-rack h3,.w4-egg-rack p{margin:0 0 5px}
+.w4-egg-rack p,.w4-egg-rack header span{font-size:.8rem;color:#d9b9ef}
+.w4-egg-rack ol{padding:0;margin:8px 0 0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(65px,1fr));gap:5px}
+.w4-egg-rack li{display:grid;place-items:center;align-content:center;min-height:58px;padding:4px;background:#352344;border:1px solid #674881;border-radius:5px;font-size:.75rem}
+.w4-egg-rack img{image-rendering:pixelated;object-fit:contain}
+.w4-egg-rack small{color:#d9b9ef}
+@media(max-width:900px){.w4-mastery-grid,.w4-rift-rewards .w4-rift{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:600px){.w4-mastery-grid,.w4-rift-rewards .w4-rift{grid-template-columns:repeat(3,minmax(0,1fr))}.w4-rift-popup{right:12px;bottom:12px;width:min(340px,calc(100vw - 24px))}}

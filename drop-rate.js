@@ -63,7 +63,9 @@ function showSource(host,ch,row,trigger){
  const links=info.page?[[info.page,info.label]]:[];
  if(row.name.toLowerCase()==='golden food')links.push(['beanstalk','Beanstalk']);
  if(row.name==='Sushi + Jelly Operator')links.push(['research','Research']);
- if(row.name.includes('equipment pool')||row.name==='Equipment, Gallery & Hat Rack')links.push(['characters','Characters & Talents']);
+ if(row.name.includes('equipment pool')||row.name==='Equipment, Gallery & Hat Rack'){
+  links.push(['characters','Characters & Talents'],['capeVine','Cape Vine']);
+ }
  panel.innerHTML=`<button type="button" class="secondary upgrade-close" aria-label="Close source details">Close</button><p class="eyebrow">${esc(ch.name)} · ${esc(groups.find(g=>g[0]===sourceGroup(row))[1])}</p><h3 id="dropDetailTitle">${esc(row.name)}</h3><p class="drop-detail-current"><strong>${contribution(row)}</strong> ${row.active?'Current contribution':'Inactive in this saved setup'}</p><h4>What it does</h4><p>${esc(info.effect)}</p>${row.detail?`<p>${esc(row.detail)}</p>`:''}<h4>Practical max / target</h4><p>${esc(info.max)}</p><p class="drop-detail-order">Step ${ch.rows.indexOf(row)+1}: running drop rate ${fmt(row.running)}×. ${row.operation==='multiply'?'Multiplies the preceding total.':'Adds to the running multiplier at this step.'}</p>${links.length?`<nav class="drop-detail-links" aria-label="Related upgrade pages">${links.map(([page,label])=>`<button type="button" class="secondary" data-drop-page="${esc(page)}">Open ${esc(label)}</button>`).join('')}</nav>`:''}`;
  panel.classList.remove('detail-dismissed');
  const close=()=>{panel.classList.add('detail-dismissed');if(trigger?.isConnected)trigger.focus();};

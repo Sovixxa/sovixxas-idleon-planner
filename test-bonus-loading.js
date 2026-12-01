@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 async function main(){
  const workers=[],c={console,Promise,BeanValueEngine:{systems(){throw Error('Worker-backed pages must not decode again on the UI thread');}},Worker:class{constructor(){workers.push(this);}postMessage(){}terminate(){this.terminated=true;}}};c.window=c;vm.createContext(c);vm.runInContext(fs.readFileSync('bonus-systems.js','utf8'),c);
- function host(page){let html='',writes=0;return{dataset:{page},isConnected:true,querySelector(){return{};},querySelectorAll(){return[];},get innerHTML(){return html;},set innerHTML(v){if(++writes>12)throw new Error('Repeated loading render');html=v;}};}
+ function host(page){let html='',writes=0;return{dataset:{page},isConnected:true,querySelector(){return{addEventListener(){}};},querySelectorAll(){return[];},get innerHTML(){return html;},set innerHTML(v){if(++writes>12)throw new Error('Repeated loading render');html=v;}};}
  const tick=()=>new Promise(r=>setImmediate(r));
  const raw={data:{test:'first-page'}},h=host('hole');
  let navigationRestored=0;h.bonusAfterRender=()=>navigationRestored++;

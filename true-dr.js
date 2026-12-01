@@ -3,7 +3,7 @@
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=v=>String(v??'').replaceAll('_',' ');
 const fmt=v=>v.toLocaleString('en-US',{maximumFractionDigits:2});
-const odds=p=>Number.isFinite(p)&&p>0?(p>=1?'1 in 1':p>.995?'≈ 1 in 1':`1 in ${fmt(1/p)}`):'Unavailable';
+const odds=p=>p===0?'0%':Number.isFinite(p)&&p>0?(p>=1?'1 in 1':p>.995?'≈ 1 in 1':`1 in ${fmt(1/p)}`):'Unavailable';
 const adjusted=(chance,dr)=>Number.isFinite(dr)&&dr>0?Math.min(1,chance*dr):null;
 let catalog,selected='',query='',monster='all',page=0,orbScore=0;
 const math=root.TrueDrMath||(typeof require==='function'?require('./true-dr-math'):null);
@@ -43,6 +43,7 @@ function dropResult(row,dr,loot){
  if(row.unsupported)return {reason:row.unsupported};
  if(row.special)return {reason:'Book / recipe unlock rules'};
  if(!Number.isFinite(dr)||dr<=0)return {reason:'Import a save'};
+ if(loot?.filters?.includes(row.icon))return {chance:0,mean:0,quantity:0,reason:'Blocked by loot filter'};
  if(row.crystal&&!Number.isFinite(loot?.crystalRolls))return {reason:'Crystal stats unavailable'};
  const multi=multikill(row,loot);
  const branches=math.iterations(row.source,loot||{}).map(([iterations,weight])=>({weight,...math.evaluate(row.routes,dr,loot||{},{iterations,savedGates:!!loot,materialMulti:multi??1})}));
@@ -73,7 +74,7 @@ async function render(host,raw){
  page=Math.max(0,Math.min(page,Math.ceil(rows.length/30)-1));
  host.querySelector('#trueDrRows').innerHTML=rows.slice(page*30,page*30+30).map(d=>{
  const result=dropResult(d,dr,ch?.loot?{...ch.loot,orbScore}:null),quantity=result.quantity;
- return `<article class="true-dr-card"><header><img src="assets/${encodeURIComponent(d.icon)}_x1.png" alt="" width="28" height="28" loading="lazy"><div><h3>${esc(d.item)}</h3><p>${esc(d.monster)}</p></div></header><dl><div><dt>True odds</dt><dd>${result.chance===0?'Not eligible':result.chance==null?'Not modeled':odds(result.chance)}</dd></div><div><dt>Avg / drop</dt><dd class="true-dr-quantity">${quantity==null?'Unavailable':quantity===0?'—':'≈ '+fmt(quantity)}</dd></div></dl><footer>Base: ${odds(d.chance)}${d.routes.length>1?' · '+d.routes.length+' paths':d.nested?' · Rare table':''}${d.primary&&multikill(d,ch?.loot)!==null?`<span>Material multikill: ×${fmt(multikill(d,ch?.loot))}</span>`:''}${result.stack?.factor>1?`<span title="Pack ×${result.stack.pack}; ${fmt(result.stack.chance*100)}% chance of ×${result.stack.proc}">Stack bonuses: ×${fmt(result.stack.factor)}</span>`:''}${result.reason?`<span>${esc(result.reason)}</span>`:''}${d.quest?`<span>Quest: ${esc(d.quest)}</span>`:''}</footer></article>`;
+ return `<article class="true-dr-card"><header><img src="assets/${encodeURIComponent(d.icon)}_x1.png" alt="" width="28" height="28" loading="lazy"><div><h3>${esc(d.item)}</h3><p>${esc(d.monster)}</p></div></header><dl><div><dt>True odds</dt><dd>${result.chance==null?'Not modeled':odds(result.chance)}</dd></div><div><dt>Avg / drop</dt><dd class="true-dr-quantity">${quantity==null?'Unavailable':quantity===0?'—':'≈ '+fmt(quantity)}</dd></div></dl><footer>Base: ${odds(d.chance)}${d.routes.length>1?' · '+d.routes.length+' paths':d.nested?' · Rare table':''}${d.primary&&multikill(d,ch?.loot)!==null?`<span>Material multikill: ×${fmt(multikill(d,ch?.loot))}</span>`:''}${result.stack?.factor>1?`<span title="Pack ×${result.stack.pack}; ${fmt(result.stack.chance*100)}% chance of ×${result.stack.proc}">Stack bonuses: ×${fmt(result.stack.factor)}</span>`:''}${result.reason?`<span>${esc(result.reason)}</span>`:''}${d.quest?`<span>Quest: ${esc(d.quest)}</span>`:''}</footer></article>`;
  }).join('')||'<p class="true-dr-empty">No matching drops.</p>';
  host.querySelector('#trueDrCount').textContent=rows.length?`${page*30+1}–${Math.min(page*30+30,rows.length)} of ${fmt(rows.length)} drops`:'0 drops';
  host.querySelector('#trueDrPrev').disabled=page===0;host.querySelector('#trueDrNext').disabled=(page+1)*30>=rows.length;

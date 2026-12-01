@@ -12,6 +12,8 @@ assert(!find('FoodG14'),'Spelunking EXP food is not Class EXP');
 assert(!find('FoodG5'),'Skill EXP food is not Class EXP');
 assert(!find('EquipmentTools1').benefits.damage.some(b=>b.text.includes('Weapon Power')),'Tool skill power is not combat weapon power');
 assert(find('ObolSilverPop').benefits.drop.some(b=>b.mode==='direct'),'Drop obols');
+assert.equal(find('EquipmentCape23').page,'capeVine');
+assert(find('EquipmentCape23').benefits.drop.some(b=>b.text.includes('+250%')),'Lovely Balloon');
 assert(find('StonePremLUK').benefits.drop.some(b=>b.mode==='conditional'),'Luck upgrade stones');
 assert(find('ConsoleChip3').benefits.drop.some(b=>b.text.includes('5.00x')),'Capped drop-rate chip');
 assert(find('ConsoleChip16').benefits.drop.some(b=>b.text.includes('Gallery')),'Current trophy chip effect');

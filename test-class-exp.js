@@ -48,3 +48,13 @@ assert.equal(coralAdvice.actions.find(x=>x.id==='grind').tier,'background');
 assert.equal(coralAdvice.actions.find(x=>x.id==='coral-grind').tier,'A');
 assert.notEqual(X.plan(coralAdvice).next.id,'grind');
 console.log('Save-based recommendations: prioritization, completed sources and unknowns OK');
+
+const shopState=(flurbo,arcade)=>({rawData:{DungUpg:[[],[],[],[],[],[0,0,flurbo]],ArcadeUpg:Array.from({length:61},(_,id)=>id===60?arcade:0)}});
+const nearCap=X.recommend(shopState(47,100)).actions;
+assert.equal(nearCap.find(action=>action.id==='dungeon').target,'Lv 50');
+const royal=nearCap.find(action=>action.id==='arcade-multi');
+assert.match(royal.action,/5 Royal Balls/);
+assert.equal(royal.target,'Lv 101');
+assert(!X.recommend(shopState(50,101)).actions.some(action=>action.id==='dungeon'));
+const mixed=X.recommend(shopState(40,96)).actions.find(action=>action.id==='arcade-multi');
+assert.match(mixed.action,/Gold Balls through Lv 100, then 5 Royal Balls/);

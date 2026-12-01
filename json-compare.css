@@ -78,3 +78,19 @@
 .json-compare .json-character-close{position:absolute;right:10px;top:10px;width:28px;height:28px;padding:0;border:1px solid #795497;border-radius:7px;background:#352344;color:#eee5f7;font-size:20px;line-height:24px}.json-compare .json-character-close:hover{background:#503366}
 @media(max-width:600px){.json-character-popup{inset:auto 10px 10px auto;width:calc(100vw - 20px);max-height:65dvh}.json-character-entry-grid{gap:6px}.json-compare .json-character-entry{padding:8px}}
 
+/* Compact account artifact comparison. */
+.json-artifact-list{max-width:760px;background:#21172f;border:1px solid #624679;border-radius:12px;padding:8px 16px;color:#e8dcf4}
+.json-artifact-list section+section{margin-top:20px}
+.json-artifact-list h4{margin:12px 0 8px;color:#d9b9f4;font-size:14px}
+.json-artifact-line{box-sizing:border-box;position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,100px) minmax(65px,100px);gap:10px;align-items:center;min-height:38px;padding:6px 0;font-size:13px;line-height:1.35}
+.json-artifact-line>span:first-child{overflow-wrap:anywhere}
+.json-artifact-line>span:nth-child(2),.json-artifact-line>strong{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.json-artifact-line>span:nth-child(2){color:#b9a5ca}
+.json-artifact-line>strong{color:#f2e7fc}
+.json-artifact-line small{display:block;margin-top:2px;font-size:11px;font-weight:400}
+.json-artifact-line::after{content:'';position:absolute;left:0;bottom:0;width:var(--bonus-strength,0);height:2px;background:#a57ac8;opacity:.55;max-width:100%}
+.json-artifact-labels{min-height:24px;border-bottom:1px solid #624679;color:#b9a5ca;font-size:11px}
+.json-artifact-labels>span:last-child{text-align:right}
+@media(max-width:600px){.json-artifact-list{padding:6px 10px}.json-artifact-line{grid-template-columns:minmax(0,1fr) 65px 65px;gap:7px;font-size:12px;min-height:36px}}
+
+.json-artifact-line>span:nth-child(2),.json-artifact-line>strong{white-space:normal;overflow-wrap:anywhere}

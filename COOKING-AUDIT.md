@@ -1,5 +1,17 @@
 # Cooking and NMLB
 
+## Cooking coverage from the v1.25 Steam archive
+
+- **Kitchens** shows all ten slots, saved meal assignments or recipe fires, output, Speed, Fire and Luck upgrades, and the cost in each required spice. It previews the next Sapphire Pyramite upgrades. The spice inventory shows 26 balances and amounts waiting to be claimed from Breeding.
+- **Recipes** covers all 74 meals and 26 selectable spices. The finder and preview follow the native outcome order, including the compressed ranges for late-game meals. Discovery chances use the chosen kitchen's luck and the fire level. Time estimates hold the selected setup's fire speed fixed.
+- **Meals** shows the saved effect using the same calculation as the shared stat engine. The detail popover lists base and boosted bonuses, ribbons, yellow Mastery, the Lab jewel and shiny pool, Summoning, companion effects, and stock. The two flat Lab line-width meals use their base effects.
+- Tier-seven Causticolumn now contributes 70 levels to the manual cap. Daily free levels stop at 150 or the account cap, whichever comes first.
+- Cooking EXP shows per-character AFK EXP and ladle estimates. Mutated Mush must be equipped and Apocalypse Chow uses its native cap. The recipe fire breakdown now matches its calculated speed.
+
+The recipe checks cover all 17,901 distinct ingredient sets against both the supplied Steam archive and the later local web-client snapshot. The meal checks compare all 74 effects and eight artifact-tier values against the native handlers.
+
+## Earlier Cooking audits
+
 Verified against the installed client `../audit/N.js`, 2026-09-20.
 
 - `CookingR("CookingMenuMealCosts")`: saved level cost, level-111 cost wall, achievement 233, Dream[11]/OptionsListAccount[193], cloud 33, companion 162 (normal and upgraded).

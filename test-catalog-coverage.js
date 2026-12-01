@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const {catalogs}=require('./inspect-bonus-freshness');
-const filename=process.env.IDLEON_CLIENT_PATH||'../audit/N.js';
+// Use the installed v1.25 snapshot. audit/N.js is an older fixture for other formula tests.
+const filename=process.env.IDLEON_CLIENT_PATH||'../audit/N-installed-nov15.js';
 if(!fs.existsSync(filename)){
  if(process.env.IDLEON_CLIENT_PATH)throw Error('Requested client is unavailable: '+filename);
  console.log('Catalog/client coverage skipped: local game client unavailable.');process.exit(0);
@@ -25,6 +26,7 @@ same(c.DIVINITY_CATALOG.styles.map(s=>s.name),client.get('DivStyle').map(s=>s[0]
 same(c.ROYAL_ARMORY_CATALOG.upgrades.map(u=>[u.name,u.baseCost,u.costScaling,u.costResourceIndex,u.maxLevel,u.bonusPerLevel,u.unlockTotalLevels,u.x7,u.x8,u.description]),client.get('ArmoryUpg').map(u=>[u[0],...u.slice(1,9).map(Number),u[9]]),'Royal Armory');
 same(c.TOME_CURRENT_DATA.Tome,client.get('Tome'),'Tome metrics');
 same(c.TOME_CURRENT_DATA.order,client.get('NinjaInfo')[32].map(Number),'Tome display order');
+same(c.LAB_CATALOG.jadeMainframe, client.get('NinjaInfo').slice(25, 29), 'Jade Emporium Mainframe nodes');
 const companionExpected=client.get('CompanionDB').map(r=>[r[0].replaceAll('_',' '),r[1].replaceAll('_',' '),Number(r[2]),r[10].replaceAll('_',' '),Number(r[11])]);
 for(const [name,rows] of [['Pet catalog',c.PETS_CATALOG],['Bundled companion catalog',c.BeanValueEngine.pets({}).items]])same(rows.map(r=>[r.code,r.description,r.baseBonus,r.upgradedDescription,r.upgradedBonus]),companionExpected,name);
 assert(c.WORLD7_CATALOG.SushiUPG.some(row=>row[0]==='Combo_Meter'));

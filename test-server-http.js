@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),http=require('node:http'),net=require('node:net'),{spawn}=require('node:child_process');
 (async()=>{
  const probe=net.createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));
- const child=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.env,JELLY_PORT:String(port),JELLY_NO_OPEN:'1',JELLY_AUTO_PULL:'0'},windowsHide:true,stdio:['ignore','pipe','pipe']});
+ const child=spawn(process.execPath,['server.js'],{cwd:__dirname,env:{...process.env,NODE_ENV:'test',JELLY_PORT:String(port),JELLY_NO_OPEN:'1',JELLY_AUTO_PULL:'0'},windowsHide:true,stdio:['ignore','pipe','pipe']});
  function request(path,method='GET',headers={}){return new Promise((resolve,reject)=>{const req=http.request({hostname:'127.0.0.1',port,path,method,headers},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));});req.on('error',reject);req.setTimeout(5000,()=>req.destroy(Error('Server response timed out')));req.end();});}
  try{
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Server startup timed out')),10000);child.stdout.on('data',data=>{if(String(data).includes('running at')){clearTimeout(timer);resolve();}});child.once('error',reject);child.once('exit',code=>{clearTimeout(timer);reject(Error('Server exited: '+code));});});

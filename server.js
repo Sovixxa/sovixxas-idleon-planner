@@ -2,6 +2,7 @@
 const http=require('http');
 const fs=require('fs');
 const path=require('path');
+const {createHash}=require('crypto');
 const {execFile}=require('child_process');
 const {spawn}=require('child_process');
 
@@ -10,6 +11,8 @@ const HOST='127.0.0.1';
 const PORT=Number(process.env.JELLY_PORT||3000);
 const AUTO_PULL=process.env.JELLY_AUTO_PULL==='1';
 const PULL_MS=Math.max(1500,Number(process.env.JELLY_PULL_MS||3000));
+const CREATOR_FEED=path.join(ROOT,'creator-feed.json');
+const CREATOR_FEED_REFRESH_MS=6*60*60*1000;
 const clients=new Set();
 const MIME={
   '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
@@ -42,6 +45,35 @@ function gitPull(done){
     });
   });
 }
+let refreshingCreatorFeed=false;
+function creatorFeedCachePath(seed){
+  const seedHash=createHash('sha256').update(seed).digest('hex').slice(0,16);
+  return path.join(ROOT,`.creator-feed-cache-${PORT}-${seedHash}.json`);
+}
+function refreshCreatorFeed(){
+  if(refreshingCreatorFeed)return;
+  refreshingCreatorFeed=true;
+  fs.readFile(CREATOR_FEED,(seedError,seed)=>{
+    if(seedError){refreshingCreatorFeed=false;return;}
+    const creatorFeedCache=creatorFeedCachePath(seed);
+    const python=process.platform==='win32'?'python':'python3';
+    const script=path.join(ROOT,'scripts','refresh-creator-feed.py');
+    execFile(python,[script,'--output',creatorFeedCache,'--previous',creatorFeedCache],{timeout:90000,windowsHide:true},error=>{
+      refreshingCreatorFeed=false;
+      if(error)console.warn(error.code==='ENOENT'?'Install Python 3 to refresh the local Creator Feed automatically.':`Could not refresh the local Creator Feed: ${error.message}`);
+    });
+  });
+}
+function serveCreatorFeed(req,res){
+  fs.readFile(CREATOR_FEED,(seedError,seed)=>{
+    if(seedError)return sendJson(res,404,{error:'Not found'});
+    fs.readFile(creatorFeedCachePath(seed),(cacheError,cached)=>{
+      const body=cacheError?seed:cached;
+      res.writeHead(200,{'Content-Type':MIME['.json'],'Content-Length':body.length,'Cache-Control':'no-store'});
+      res.end(req.method==='HEAD'?undefined:body);
+    });
+  });
+}
 const server=http.createServer((req,res)=>{
   const allowedHosts=new Set([`${HOST}:${PORT}`,`localhost:${PORT}`]);
   if(!allowedHosts.has(req.headers?.host))return sendJson(res,403,{error:'Forbidden host'});
@@ -60,6 +92,7 @@ const server=http.createServer((req,res)=>{
   let full;
   try{full=safePath(req.url||'/');}catch(error){if(error instanceof URIError)return sendJson(res,400,{error:'Malformed URL'});throw error;}
   if(!full)return sendJson(res,403,{error:'Forbidden'});
+  if(full===CREATOR_FEED)return serveCreatorFeed(req,res);
   fs.stat(full,(err,st)=>{
     if(err||!st.isFile())return sendJson(res,404,{error:'Not found'});
     const ext=path.extname(full).toLowerCase(),headers={'Content-Type':MIME[ext]||'application/octet-stream','Cache-Control':'no-store'};
@@ -93,6 +126,10 @@ server.listen(PORT,HOST,()=>{
   console.log('Keep this window open. Source-file edits hot-reload the browser.');
   if(AUTO_PULL)console.log(`Git auto-pull: ON (every ${Math.round(PULL_MS/1000)}s; clean working tree only).`);
   console.log('');
+  if(process.env.NODE_ENV!=='test'){
+    refreshCreatorFeed();
+    setInterval(refreshCreatorFeed,CREATOR_FEED_REFRESH_MS).unref();
+  }
   if(process.env.JELLY_NO_OPEN!=='1'){
     if(process.platform==='win32')spawn('cmd',['/c','start','',url],{detached:true,stdio:'ignore'}).unref();
     else if(process.platform==='darwin')spawn('open',[url],{detached:true,stdio:'ignore'}).unref();

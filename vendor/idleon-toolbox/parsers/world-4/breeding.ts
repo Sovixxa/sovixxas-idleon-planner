@@ -9,10 +9,27 @@ import { getStarSignBonus } from '@parsers/starSigns';
 import { getWinnerBonus } from '@parsers/world-6/summoning';
 import { getLampBonus } from '@parsers/world-5/caverns/the-lamp';
 import { getUpgradeVaultBonus } from '@parsers/misc/upgradeVault';
-import { getCharacterByHighestSkillLevel } from '@parsers/misc';
+import { getCharacterByHighestSkillLevel, isMasteryBonusUnlocked } from '@parsers/misc';
 import { getBestActiveCharacter, getHighestTalentAcrossCharacters } from '@parsers/talents';
 import { getArcadeBonus } from '@parsers/world-2/arcade';
 import { getMineheadBonusQTY } from '@parsers/world-7/minehead';
+import { getVoteBonus } from '@parsers/world-2/voteBallot';
+
+export const getEggCapacity = (breeding: any, gemPurchases: any, merits: any): number | null => {
+  const inputs = [breeding?.[2]?.[2], gemPurchases?.[119], merits?.[3]?.[2]];
+  if (inputs.some(value => value == null || value === '' || !Number.isFinite(Number(value)))) return null;
+  return Math.round(3 + inputs.reduce((sum, value) => sum + Number(value), 0));
+};
+
+export const getEggIncubationSeconds = (account: any): number => {
+  const bonus = getJewelBonus(account?.lab?.jewels, 11)
+    + getMealsBonusByEffectOrStat(account, null, 'TimeEgg')
+    + getBubbleBonus(account, 'EGG_INK', false)
+    + 10 * getAchievementStatus(account?.achievements, 220)
+    + 15 * isMasteryBonusUnlocked(account?.rift, account?.totalSkillsLevels?.breeding?.rank, 1)
+    + getVoteBonus(account, 16);
+  return 7200 / (1 + bonus / 100);
+};
 
 export const getBreeding = (idleonData: any, account: any, processedData: any) => {
   const breedingRaw = tryToParse(idleonData?.Breeding) || idleonData?.Breeding;
@@ -20,7 +37,10 @@ export const getBreeding = (idleonData: any, account: any, processedData: any) =
   const petsStoredRaw = tryToParse(idleonData?.PetsStored) || idleonData?.PetsStored;
   const territoryRaw = tryToParse(idleonData?.Territory) || idleonData?.Territory;
   const cookingRaw = tryToParse(idleonData?.Cooking) || idleonData?.Cooking;
-  return parseBreeding(breedingRaw, territoryRaw, petsRaw, petsStoredRaw, cookingRaw, account, processedData);
+  const result = parseBreeding(breedingRaw, territoryRaw, petsRaw, petsStoredRaw, cookingRaw, account, processedData);
+  const tasks = tryToParse((idleonData as any)?.Tasks);
+  const merits = tryToParse(tasks?.[2] ?? (idleonData as any)?.TaskZZ2);
+  return { ...result, eggCapacity: getEggCapacity(breedingRaw, account?.gemShopPurchases, merits) };
 }
 
 const parseBreeding = (breedingRaw: any, territoryRaw: any, petsRaw: any, petsStoredRaw: any, cookingRaw: any, account: any, processedData: any) => {
@@ -173,7 +193,7 @@ const parseBreeding = (breedingRaw: any, territoryRaw: any, petsRaw: any, petsSt
     fencePets,
     fencePetsObject,
     maxArenaLevel: account?.accountOptions?.[89],
-    timeToNextEgg: (account?.accountOptions?.[87] ?? 0) * 1000,
+    eggIncubationElapsed: account?.accountOptions?.[87] ?? null,
     petUpgrades: petUpgradesList,
     arenaBonuses,
     unlockedBreedingMulti,

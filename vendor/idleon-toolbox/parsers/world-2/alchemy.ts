@@ -6,13 +6,13 @@ import { getSaltLickBonus } from '@parsers/world-3/saltLick';
 import { getMealsBonusByEffectOrStat } from '@parsers/world-4/cooking';
 import { getJewelBonus, getLabBonus, isGodEnabledBySorcerer } from '@parsers/world-4/lab';
 import { getEventShopBonus, isBundlePurchased, isCompanionBonusActive, isMasteryBonusUnlocked } from '@parsers/misc';
-import { getStampsBonusByEffect } from '@parsers/world-1/stamps';
+import { getStampsBonusByEffect, getStampsBonusByStat } from '@parsers/world-1/stamps';
 import { getArcadeBonus } from '@parsers/world-2/arcade';
 import { isRiftBonusUnlocked } from '@parsers/world-4/rift';
 import { getUpgradeVaultBonus } from '@parsers/misc/upgradeVault';
 import { getPrismaMulti } from '@parsers/class-specific/tesseract';
 import { getBestActiveCharacter, getHighestTalentAcrossCharacters } from '@parsers/talents';
-import { getMeritocracyBonus } from '@parsers/world-2/voteBallot';
+import { getMeritocracyBonus, getVoteBonus } from '@parsers/world-2/voteBallot';
 import { getLegendTalentBonus } from '@parsers/world-7/legendTalents';
 import { getZenithBonus } from '@parsers/world-1/statues';
 import { getSpelunkingBonus } from '@parsers/world-7/spelunking';
@@ -93,6 +93,26 @@ export const parseAlchemy = (idleonData: any, alchemyRaw: any, cauldronJobs1Raw:
 export const isPrismaBubble = (account: any, bubbleIndex: any) => {
   return -1 !== (account?.alchemy?.prismaBubbles || '')?.indexOf(bubbleIndex + ',')
 }
+
+export const getAlchemyLiquidContext = (account: any) => {
+  const vials = account?.alchemy?.vials;
+  if (!Array.isArray(vials)) return null;
+  return {
+    viaduct: getLabBonus(account?.lab?.labBonuses, 6) || 1,
+    saltLick: getSaltLickBonus(account?.saltLick, 5) || 0,
+    capacityStamp: getStampsBonusByStat(account, 'LiquidCap') || 0,
+    rateStamp: getStampsBonusByStat(account, 'LiquidSpd') || 0,
+    drip: getBubbleBonus(account, 'DA_DAILY_DRIP', false) || 0,
+    capacityVials: [1, 2, 3].map(id => getVialsBonusByStat(vials, `Liquid${id}Cap`) || 0),
+    rateVial: getVialsBonusByStat(vials, 'LiquidRegen') || 0,
+    meals: ['Liquid12', 'Liquid34'].map(stat => getMealsBonusByEffectOrStat(account, null, stat) || 0),
+    mastery: Number(isMasteryBonusUnlocked(account?.rift, account?.totalSkillsLevels?.alchemy?.rank, 4)) || 0,
+    arcade: account?.arcade?.shop?.[7]?.bonus || 0,
+    sigil: getSigilBonus(account?.alchemy?.p2w?.sigils, 'PECULIAR_VIAL') || 0,
+    vault: getUpgradeVaultBonus(account?.upgradeVault?.upgrades, 38) || 0,
+    vote: getVoteBonus(account, 12) || 0
+  };
+};
 
 export const getLiquidCauldrons = (account: any) => {
   const liquidCauldrons = account?.alchemy?.cauldronsInfo?.slice(18) ?? [];

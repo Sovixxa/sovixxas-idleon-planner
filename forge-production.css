@@ -1,0 +1,31 @@
+.forge-status { margin: 10px 0; color: #cebbdf; font-size: .87rem; }
+.forge-grid, .forge-upgrades dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px; }
+.forge-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.forge-slot, .forge-upgrades dl > div { min-width: 0; padding: 10px; background: #23182f; border: 1px solid #674881; border-radius: 8px; }
+.forge-slot h3, .forge-upgrades h3 { color: #efddff; font-size: .96rem; margin: 0 0 7px; }
+.forge-slot h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.forge-slot h3 small, .forge-upgrades small { color: #cebbdf; font-size: .74rem; }
+.forge-slot dl, .forge-upgrades dl { margin: 0; }
+.forge-slot dl > div { padding: 5px 0; border-top: 1px solid #432e53; }
+.forge-slot dt { color: #cebbdf; font-size: .74rem; }
+.forge-slot dd { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 5px; min-height: 24px; }
+.forge-slot dd img { object-fit: contain; image-rendering: pixelated; }
+.forge-slot dd span { grid-column: 2; overflow-wrap: anywhere; }
+.forge-slot dd strong { grid-column: 3; text-align: right; }
+.forge-slot dd, .forge-upgrades dd { margin: 0; color: #efddff; font-size: .84rem; }
+.forge-upgrades { margin-top: 15px; }
+.forge-upgrades dl > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.forge-upgrades dt { color: #efddff; font-size: .84rem; }
+.forge-upgrades small { display: block; margin-top: 3px; }
+.forge-slot-timing { display: grid; gap: 5px; padding: 6px 0 0; margin-top: 4px; border-top: 1px solid #432e53; color: #ceb9e0; font-size: .76rem; }
+.forge-slot-timing > span { display: flex; justify-content: space-between; gap: 8px; }
+.forge-slot-timing strong { color: #ecd5ff; }
+.production-character { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; color: #dfc2f0; font-size: .84rem; }
+.production-character select { max-width: 100%; padding: 6px 8px; border: 1px solid #76578d; border-radius: 6px; color: #eddcf7; background: #2a1e35; font: inherit; color-scheme: dark; }
+.production-character select:focus-visible { outline: 2px solid #cca4e8; outline-offset: 2px; }
+.production-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%,120px),1fr)); gap: 7px; margin: 10px 0; }
+.production-overview > div { padding: 8px; border: 1px solid #674881; border-radius: 8px; background: #23182f; }
+.production-overview dt { color: #c4add6; font-size: .72rem; }
+.production-overview dd { margin: 4px 0 0; color: #edd8fa; font-size: .85rem; font-weight: 700; }
+.anvil-grid .forge-slot dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.anvil-grid .forge-slot dd { display: block; min-height: 0; }

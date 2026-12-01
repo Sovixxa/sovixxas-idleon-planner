@@ -1,7 +1,7 @@
  'use strict';
 self.window=self;
 self.localStorage={getItem:()=>null};
-importScripts('beanstalk-engine.js','decoder-cache.js','stamps-data.js','alchemy-data.js','construction-data.js','world4-data.js','armor-sets.js','quests.js','quests-v2.js','quests-v3.js','quests-v5.js','account-review.js','prayer-math-engine.js','stamp-calculator-data.js','stamp-optimizer-model.js','bubble-optimizer-context.js','bubble-optimizer.js','cooking.js','refinery-planner-model.js','account-review-actions.js','world6-data.js','summoning-optimizer.js','fountain-data.js','fountain-optimizer.js','account-review-extra-actions.js','review-vial-ids.js','account-review-permanent.js','research-optimizer-model.js','account-review-connections.js','prayer-model.js','shiny-optimizer-model.js','account-review-diagnostics.js','progression-models.js','shiny-planner.js');
+importScripts('beanstalk-engine.js','decoder-cache.js','stamps-data.js','alchemy-data.js','construction-data.js','world4-data.js','armor-sets.js','quests.js','quests-v2.js','quests-v3.js','quests-v5.js','account-review.js','prayer-math-engine.js','stamp-calculator-data.js','stamp-optimizer-model.js','bubble-optimizer-context.js','bubble-optimizer.js','cooking.js','refinery-planner-model.js','account-review-actions.js','world6-data.js','summoning-optimizer.js','arcade-model.js','fountain-data.js','fountain-optimizer.js','account-review-extra-actions.js','review-vial-ids.js','account-review-permanent.js','research-optimizer-model.js','account-review-connections.js','prayer-model.js','shiny-optimizer-model.js','account-review-diagnostics.js','progression-models.js','shiny-planner.js');
 self.onmessage=event=>{
  try{
   const raw=event.data,data=typeof raw.data==='string'?JSON.parse(raw.data):raw.data||raw;

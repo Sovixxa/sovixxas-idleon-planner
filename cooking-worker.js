@@ -9,15 +9,14 @@ function build(parsed,save){
  const highestFarm=Math.max(...parsed.characters.map(c=>c.skillsInfo?.farming?.level||0));
  const marshmallow=PrayerMath.getMealsBonusByEffectOrStat(parsed.account,null,'zMealFarm');
  const account=parsed.account,chef=account.alchemy.bubblesFlat.find(b=>b.bubbleName==='DIAMOND_CHEF');
+ const dailyKitchenUpgrades=save.Lab!=null&&Array.isArray(account.lab?.jewels)?PrayerMath.getJewelBonus(account.lab.jewels,6):null;
  const prisma=PrayerMath.getPrismaMulti(account);
  const diamond={level:chef?.level||0,prisma:PrayerMath.isPrismaBubble(account,chef?.bubbleIndex),prismaMulti:prisma.value,perMeal:PrayerMath.getBubbleBonus(account,'DIAMOND_CHEF',false),meals:account.cooking.meals.filter(m=>m.level>=11).length};
- const mealBonuses=account.cooking.meals.map(meal=>{
-  const isolated={...account,cooking:{...account.cooking,meals:account.cooking.meals.map(m=>({...m,level:m.index===meal.index?m.level:0}))}};
-  return {id:meal.index,name:meal.name||meal.rawName,stat:meal.stat,level:meal.level,bonus:PrayerMath.getMealsBonusByEffectOrStat(isolated,null,meal.stat)};
- });
+ const mealBonuses=PrayerMath.getMealBonusBreakdowns(account);
+ const openSlots=cooking.flatMap((row,index)=>row?.[0]>0?[index]:[]);
  const mastery=account.cooking.cookingMastery;
  const minehead={perHour:account.minehead?.currencyGain,meal:PrayerMath.getMealsBonusByEffectOrStat(account,null,'MineCurr'),grid:PrayerMath.getResearchGridBonus(account,147,0)+PrayerMath.getResearchGridBonus(account,166,0)};
- const nodes=account.cooking.meals.map(m=>({id:m.index,name:m.name||m.rawName,mealLevel:m.level,points:m.cookingMasteryNode?.level||0,stat:m.stat,effect:m.effect,bonus:mealBonuses.find(b=>b.id===m.index)?.bonus||0}));
+ const nodes=account.cooking.meals.map((m,index)=>({id:m.index,name:m.name||m.rawName,mealLevel:m.level,points:m.cookingMasteryNode?.level||0,stat:m.stat,effect:m.effect,bonus:mealBonuses[index].bonus}));
  const values=parsed.characters.map((character,id)=>{
   const kitchens=PrayerMath.parseKitchens(cooking,atoms,parsed.characters,account,{characterIndex:id}).filter(Boolean);
   const farm=character.skillsInfo?.farming?.level||0;
@@ -30,10 +29,12 @@ function build(parsed,save){
   const product=sources.reduce((v,s)=>v*s.value,1);
   if(Math.abs(product-speeds[0])/speeds[0]>1e-10)throw new Error('Kitchen bonus breakdown does not match speed.');
   const kitchenSources=kitchens.map((k,index)=>({speed:speeds[index],factors:Object.fromEntries(k.mealSpeedBreakdown.categories[0].sources.filter(s=>['Meals (Cooking Speed)','Kitchen Eff (Meal)','Marshmallow (Meal)'].includes(s.name)).map(s=>[s.name,s.value*(s.name==='Marshmallow (Meal)'?farmRatio:1)]))}));
+  const kitchenStats=kitchens.map((k,index)=>({index:openSlots[index],fireSpeed:k.fireSpeed,mealLuck:k.mealLuck,
+   speedCost:k.speedCost,fireCost:k.fireCost,luckCost:k.luckCost,fireSources:k.fireSpeedBreakdown.categories[0].sources}));
   const gold=PrayerMath.getGoldenFoodMulti(character,account,parsed.characters);
   const goldOuter=1+gold.breakdown.categories.find(c=>c.name==='Multiplicative').sources.reduce((sum,s)=>sum+s.value,0)/100;
   const goldenFood={multiplier:gold.value,meal:PrayerMath.getMealsBonusByEffectOrStat(account,null,'zGoldFood'),outer:goldOuter};
-  return {id,name:character.name,goldenFood,speed,ladleBonus,kitchens:speeds.length,speeds,sources,kitchenSources};
+  return {id,name:character.name,goldenFood,speed,ladleBonus,kitchens:speeds.length,speeds,sources,kitchenSources,kitchenStats,dailyKitchenUpgrades};
  });
  const rift=read(save.Rift),companion=account.companions?.list?.[87];
  return {mastery:mastery?{...mastery,unlocked:Number(rift?.[0])>58||PrayerMath.isCompanionBonusActive(account,87),nodes,mealBonuses,minehead}:null,values,diamond,prisma:prisma.breakdown.categories[0].sources,mealBonuses,blood:parsed.characters.flatMap(c=>c.flatTalents.filter(t=>t.name==='BLOOD_MARROW').map(t=>({name:c.name,level:t.baseLevel,preset:c.selectedTalentPreset+1}))),totalMealLevels:account.cooking.meals.reduce((s,m)=>s+m.level,0)};

@@ -131,7 +131,13 @@ const parseLab = (labRaw: any, charactersData: any, account: any, updatedCharact
 
   let foundNewConnection = true;
   let counter = 0;
-  let labBonusesList = structuredClone(labBonuses);
+  const emporium = new Set<number>(account?.sneaking?.jadeEmporium?.filter((item: any) => item.unlocked)
+    .map((item: any) => item.originalIndex));
+  let labBonusesList = structuredClone(labBonuses).map((bonus: any) => ({
+    ...bonus,
+    // The client appends optional Mainframe nodes only when their Jade purchases are owned.
+    unlocked: bonus.index < 14 || emporium.has(bonus.index - 6)
+  }));
   let connectedPlayers: any[] = [];
   while (foundNewConnection) {
     foundNewConnection = false;
@@ -142,18 +148,16 @@ const parseLab = (labRaw: any, charactersData: any, account: any, updatedCharact
     if (playersInTubes.length > 0 && connectedPlayers.length === 0) {
       const prismPlayer = getPrismPlayerConnection(playersInTubes);
       if (prismPlayer) {
-        connectedPlayers.push(prismPlayer);
+        connectedPlayers.push({ ...prismPlayer, connectedVia: 'prism' });
       }
     }
 
     for (let i = 0; i < playersInTubes.length; i++) {
-      let newPlayer: any, newPlayerConnection;
       if (i < connectedPlayers.length) {
-        newPlayer = checkPlayerConnection(playersInTubes, connectedPlayers, connectedPlayers?.[i]);
-        if (newPlayer && !connectedPlayers.find((player) => player.playerId === newPlayer.playerId)) {
-          newPlayerConnection = true;
-          connectedPlayers = [...connectedPlayers, newPlayer];
-        }
+        const origin = connectedPlayers[i];
+        const newPlayers = playersInTubes.filter((player: any) => !connectedPlayers.some(link => link.playerId === player.playerId)
+          && getDistance(origin.x, origin.y, player.x, player.y) < player.lineWidth);
+        connectedPlayers.push(...newPlayers.map((player: any) => ({ ...player, connectedVia: origin.playerId })));
         const spelunkerObolMulti = getLabBonus(labBonusesList, 8); // gem multi
         const pyriteRhombolBonus = getJewelBonus(jewelsList, 9, spelunkerObolMulti); // range bonus
         const viralConnectionBonus = getLabBonus(labBonusesList, 13); // range bonus
@@ -174,7 +178,7 @@ const parseLab = (labRaw: any, charactersData: any, account: any, updatedCharact
         jewels = checkConnection(jewelsList, pyriteRhombolBonus, viralConnectionBonus, calculatedTaskConnectionRange, equinoxConnectionRangeBonus, winnerBonus, connectedPlayers?.[i], true);
         jewelsList = jewels.resArr;
         foundNewConnection = !foundNewConnection
-          ? newPlayerConnection || firstLabNewConnection || firstJewelNewConnection || jewels?.newConnection || labBonuses?.newConnection
+          ? newPlayers.length > 0 || firstLabNewConnection || firstJewelNewConnection || jewels?.newConnection || labBonuses?.newConnection
           : foundNewConnection;
       }
     }
@@ -224,6 +228,8 @@ const parseLab = (labRaw: any, charactersData: any, account: any, updatedCharact
     return {
       ...player,
       lineWidth: (p as any)?.lineWidth || (player as any)?.lineWidth || 0,
+      labAfk: labAfkPlayerIds.includes(player.playerId),
+      inTube: !!p,
       soupedUp: index < soupedUpSlots
     }
   })
@@ -352,17 +358,6 @@ const getPrismPlayerConnection = (playersInTubes: any) => {
   return null;
 }
 
-const checkPlayerConnection = (playersInTubes: any, connectedPlayers: any, playerCords: any) => {
-  for (let i = 0; i < playersInTubes.length; i++) {
-    const { x, y, lineWidth } = playersInTubes[i];
-    const inRange = getDistance(playerCords.x, playerCords.y, x, y) < lineWidth;
-    if (!connectedPlayers.find((player: any) => player.playerId === playersInTubes[i].playerId) && inRange) {
-      return playersInTubes[i];
-    }
-  }
-  return null;
-}
-
 // Check connection for jewels / bonuses
 const checkConnection = (array: any, connectionRangeBonus: any, viralRangeBonus: any, taskConnectionRange: any, equinoxConnectionRangeBonus: any, winnerBonus: any, playerCords: any, acquirable: any) => {
   return array?.reduce((res: any, object: any, index: any) => {
@@ -370,8 +365,9 @@ const checkConnection = (array: any, connectionRangeBonus: any, viralRangeBonus:
     const range = getRange(connectionRangeBonus, viralRangeBonus, taskConnectionRange, equinoxConnectionRangeBonus, winnerBonus, index, acquirable);
     const distance = getDistance(playerCords.x, playerCords.y, object.x, object.y);
     const inRange = distance < range;
-    if (inRange && !object.active && (!acquirable || acquirable && object.acquired)) {
+    if (inRange && !object.active && object.unlocked !== false && (!acquirable || object.acquired)) {
       object.active = true;
+      object.connectedVia = playerCords.playerId;
       newConnection = true;
     }
     return { resArr: [...res.resArr, object], newConnection: res.newConnection || newConnection }

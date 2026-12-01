@@ -29,9 +29,9 @@
     add('defecaus',1,'Dr Defecaus & Boops',null,'Visit the sewers for your daily kills.');
     add('spikes',1,'Spikes minigame',null,'Optional daily gem reward from the secret minigame.');
     add('freeCompanion',1,'Free companion', 'pets','Check Pet Mart for the free claim; this is now a daily cooldown, not weekly.');
-    const tournament=add('tournament',1,'Tournament registration',null,'Register for the next Pet Tournament.');
+    const tournament=add('tournament',1,'Tournament registration','petTournament','Register for the next Pet Tournament.');
     if(number(options[496])>0&&number(options[511])!==null){tournament.ready=Number(options[511])<=Number(options[496]);tournament.status=tournament.ready?'Registration available':'Registered in save';}
-    add('petGems',1,'Pet Mart gems',null,'Claim the free gems when offered in Pet Mart.');
+    add('petGems',1,'Pet Mart gems','petMart','Claim the free gems when offered in Pet Mart.');
     add('postOffice',2,'Post Office orders','postOffice','Review today’s shipments and any orders you want to turn in.');
     add('alchemyShop',2,'Alchemy liquids & shop','alchemy','Spend liquids and check the daily shop items you need.');
     flag(add('weeklyBattleDaily',2,'Weekly Battle daily attempt',null,'Use the daily attempt to improve this week’s best score.'),options[190]);
@@ -48,7 +48,7 @@
     counter(add('minehead',7,'Minehead attempts','minehead','Use the day’s available minigame attempts.'),parse(research?.[7])?.[8],'attempts');
     used(add('jewelCogs',7,'Jewel Cogs','construction','Claim unlocked daily cog pulls; the cap depends on your bonuses.'),options[414],'pulls');
     add('tinyCog',7,'Tiny Cog','construction','Claim the daily Tiny Cog if its Research unlock is active.');
-    add('raid',7,'Raid registration',null,'Check the next raid in the tournament interface; an old export cannot confirm the current server raid day.');
+    add('raid',7,'Raid registration','petRaids','Check raid registration from the saved snapshot.');
     const killroy=add('killroyWeekly',2,'Killroy’s Slaughterhouse','killroy','Run remaining rooms, then spend your skulls.','weekly');
     if(number(options[113])!==null){const completed=[1,2,3].filter(i=>String(options[113]).includes(String(i))).length;if(Number(options[227])===1)counter(killroy,3-completed,'rooms');else{killroy.status=`${completed} rooms used`;killroy.detail='Check remaining rooms in game; your room unlocks are not inferred from the completion counter.';}}
     const battle=add('weeklyBattle',2,'Weekly Battle trophies',null,'Improve your best skull tier for this week.','weekly');
@@ -64,7 +64,7 @@
     add('ballot',2,'Bonus Ballot','votes','Check the weekly bonus and voting options.','weekly');
     rows.push(...minibosses(options));
     for(const args of [
-      ['forge',1,'Forge & anvil','smithing','Collect production and refill materials.'],
+      ['forge',1,'Forge & anvil','forge','Collect production and refill materials.'],
       ['arcade',2,'Arcade balls','arcade','Claim accumulated balls before the storage limit.'],
       ['trapping',3,'Collect traps','trapping','Collect when your chosen trap duration is complete.'],
       ['worship',3,'Worship charge','worship','Spend charge before reaching capacity.'],
@@ -118,7 +118,7 @@
     const global=parse(parse(raw?.tournament)?.global),shopDay=num(global?.S),gemsDay=num(opt[516]);
     if(shopDay!==null&&shopDay>=1&&gemsDay!==null){byId.petGems.ready=gemsDay<shopDay;byId.petGems.status=gemsDay<shopDay?'Gems available':'Gems claimed in save';}
     const raidDay=num(global?.RD),registered=num(opt[611]);
-    if(raidDay!==null&&raidDay>=1&&registered!==null){byId.raid.ready=registered<=raidDay;byId.raid.status=registered<=raidDay?'Registration available':'Registered in save';}
+    if(raidDay!==null&&raidDay>=1&&registered!==null){byId.raid.ready=registered<=raidDay&&global.RC===false;byId.raid.status=registered>raidDay?'Registered in save':global.RC===true?'Registration closed in save':global.RC===false?'Registration available':'Registration window unknown';}
     const companion=parse(raw?.companion??data.companion??data.Companion),anchor=num(companion?.t),savedAt=num(field('TimeAway')?.GlobalTime);
     if(anchor!==null&&anchor>0&&savedAt!==null){const seconds=Math.max(0,(anchor+594000000)/1000-savedAt);byId.freeCompanion.ready=seconds===0;byId.freeCompanion.status=seconds===0?'Claim available in save':`${Math.ceil(seconds/3600)}h remaining at save time`;}
     const summonAttempts=num(parse(field('Summon')?.[3])?.[0]);
@@ -149,10 +149,11 @@
       }
     }
     const tasks=field('TaskZZ1')||parse(field('Tasks')?.[1]);
-    // W1–W6 have the rotating ninth daily task. Do not treat W7 placeholder rows as dailies.
-    const taskWorlds=world===null?null:Math.min(6,world);
-    if(taskWorlds&&Array.isArray(tasks)&&Array.from({length:taskWorlds},(_,i)=>num(parse(tasks[i])?.[8])).every(n=>n!==null)){
-      const worlds=Array.from({length:taskWorlds},(_,i)=>i).filter(i=>Number(parse(tasks[i])[8])===0);
+    // The daily reset rerolls boards for worlds 1–4. Later boards have placeholder slots.
+    const taskWorlds=world===null?null:Math.min(4,world);
+    const claimed=Array.from({length:taskWorlds??0},(_,i)=>num(parse(tasks?.[i])?.[8]));
+    if(claimed.length&&claimed.every(n=>n===0||n===1)){
+      const worlds=claimed.flatMap((n,i)=>n===0?[i]:[]);
       set('merits',worlds.length>0,`${worlds.length} unfinished daily boards`,worlds.length?`Available boards: ${worlds.map(i=>'W'+(i+1)).join(', ')}.`:'Daily board tasks completed in every unlocked world.');
     }
     if(characters?.every(c=>c.npc&&c.quests&&num(c.npc.Picnic_Stowaway)!==null)){
@@ -233,6 +234,90 @@
   function accountKey(raw){const data=parse(raw?.data)||raw||{},names=parse(raw?.charNames)||parse(data.charNames);return Array.isArray(names)&&names[0]?String(names[0]):'local';}
   function done(row,state,now){return row.miniboss&&row.cycle!==null?Number.isFinite(state.checks[row.id])&&state.cycles?.[row.id]===row.cycle:isDone(state.checks[row.id],now,state.hour,row.repeat,state.weekday,state.weeklyHour);}
   function hiddenReason(row,state){return state.hidden?.[row.id]?'Hidden by you':state.autoHide!==false?row.autoHidden||(state.checks&&done(row,state,Date.now())?'Checked for this period':''):'';}
-  const api={model,period,isDone,accountKey,done,hiddenReason,minibosses,countBoss,catalog};
+  function homeSummary(raw){
+    const data=parse(raw?.data)||raw||{},rows=Object.fromEntries(model(raw).map(row=>[row.id,row]));
+    const world=number(parse(raw?.extraData)?.currentWorld);
+    const menagerie=parse(data.Menagerie),blueUnlock=number(parse(menagerie?.[2])?.[5]);
+    const ladles=number(parse(menagerie?.[0])?.[5]);
+    const compact=new Intl.NumberFormat(undefined,{notation:'compact',maximumFractionDigits:1});
+    const count=(value,unit,suffix)=>`${compact.format(value)} ${unit}${value===1?'':'s'} ${suffix}`;
+    const blueStatus=(blueUnlock!==null&&blueUnlock<1)||(world!==null&&world>=1&&world<7)?'Locked':
+      blueUnlock===null||ladles===null?'Save data unavailable':count(ladles,'ladle','deposited');
+
+    // Jewel Cogs is Superbit 33, encoded as G in the saved unlock string.
+    const superbits=parse(data.Gaming)?.[12];
+    const options=parse(data.OptionsListAccount)||parse(data.OptLacc);
+    const pullsUsed=number(options?.[414]),books=number(options?.[55]);
+    const jewelUnlocked=typeof superbits==='string'?superbits.includes('G'):null;
+    const pullsLeft=jewelUnlocked?rows.jewelCogs.count:null;
+    const cogStatus=jewelUnlocked===false?'Locked':pullsLeft!=null?count(pullsLeft,'pull','left'):
+      pullsUsed===null?'Save data unavailable':count(pullsUsed,'pull','used');
+
+    const summary=[
+      {id:'blueJelly',group:'daily',name:'Blue Jellyfish',page:'blueJellyMeals',icon:'MenaJelly2.png',status:blueStatus,shortcut:blueStatus!=='Locked'},
+      {id:'jewelCogs',group:'daily',name:'Jewel Cogs',page:'construction',icon:'CogCry0.png',status:cogStatus,ready:pullsLeft>0}
+    ];
+    const groups={
+      daily:[
+        ['research','Research rolls','research','nav-Research.png','roll'],
+        ['minehead','Minehead attempts','minehead','MineHead0.png','attempt'],
+        ['postOffice','Post Office','postOffice','DeliveryBox.png','order'],
+        ['lore','Daily Lore','spelunking','nav-Spelunking.png','read'],
+        ['vials','Vial attempts','vials','nav-Alchemy.png','attempt'],
+        ['freeCompanion','Free companion','pets','PetEgg.png'],
+        ['picnic','Picnic Stowaway','quests','Quest1.png'],
+        ['petGems','Pet Mart gems','petMart','GemP11.png'],
+        ['merits','World tasks','tasks','nav-Tasks.png'],
+        ['guilds','Guild dailies','guilds','nav-Guilds.png'],
+        ['weeklyBattleDaily','Weekly Battle attempt','weeklyBosses','nav-WeeklyBosses.png'],
+        ['randomEvent','Random event','events','nav-Events.png'],
+        ['summoningBattles','Summoning attempts','summoning','nav-Summoning.png','attempt'],
+        ['bossGems','Boss gem allowance','deathNote','nav-DeathNote.png','gem-paying kill'],
+        ['tournament','Pet Tournament','petTournament','PetEgg.png'],
+        ['raid','Raid registration','petRaids','nav-WeeklyBosses.png']
+      ],
+      collections:[
+        ['library','Library books','library','TalentBook1.png','book'],
+        ['trapping','Traps','trapping','TrapBoxSet1.png'],
+        ['sailing','Sailing chests','sailing','nav-Sailing.png'],
+        ['islandsDaily','Island collections','islandExpeditions','Island1.png'],
+        ['arcade','Arcade balls','arcade','PachiShopICON0.png'],
+        ['keys','Boss keys & tickets',null,'nav-DeathNote.png'],
+        ['slush','Dilapidated Slush','deathNote','ObolSlush.png'],
+        ['mush','Mutated Mush','deathNote','nav-DeathNote.png'],
+        ['magmus','Domeo Magmus','deathNote','nav-DeathNote.png'],
+        ['spiritlord','Demented Spiritlord','deathNote','nav-DeathNote.png']
+      ],
+      weekly:[
+        ['killroyWeekly','Killroy rooms','killroy','nav-Killroy.png','room'],
+        ['weeklyBattle','Weekly Battle trophies','weeklyBosses','nav-WeeklyBosses.png'],
+        ['guildWeekly','Guild weeklies','guilds','nav-Guilds.png'],
+        ['dungeonWeekly','Dungeon boosts','dungeons','nav-Dungeons.png'],
+        ['shimmer','Shimmer Island','islandExpeditions','Island1.png'],
+        ['divinityWeekly','Divinity unlinks','divinity','nav-Divinity.png']
+      ]
+    };
+    const balls=number(options?.[74]),dungeonRuns=number(options?.[76]);
+    for(const [group,entries] of Object.entries(groups)){
+      for(const [id,name,page,icon,unit] of entries){
+        const row=rows[id],locked=/^(?:World \d+|Research|Spelunking|Shimmer Island) not unlocked$/.test(row.autoHidden||'');
+        const value=id==='library'?books:row.count;
+        let ready=row.ready===true;
+        let status=row.status&&row.status!=='Not yet verified'?row.status:'Save data unavailable';
+        if(locked)status='Locked';
+        else if(id==='research'&&row.autoHidden?.startsWith('All '))status='All observations found';
+        else if(id==='vials'&&row.autoHidden==='All vials unlocked')status='All vials unlocked';
+        else if(id==='lore'&&row.autoHidden==='All daily reads used')status='No reads left';
+        else if(id==='weeklyBattleDaily'&&row.autoHidden==='Weekly Battle already at five skulls')status='5 skulls reached';
+        else if(id==='freeCompanion'&&ready)status='Claim available';
+        else if(id==='arcade'&&balls!==null)status=count(balls,'ball','held');
+        else if(id==='dungeonWeekly'&&dungeonRuns!==null){status=count(dungeonRuns,'boosted run','stored');ready=dungeonRuns>0;}
+        else if(unit&&value!=null)status=count(value,unit,id==='library'?'stored':'left');
+        summary.push({id,group,name,page,icon,status,ready});
+      }
+    }
+    return summary;
+  }
+  const api={model,homeSummary,period,isDone,accountKey,done,hiddenReason,minibosses,countBoss,catalog};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.DailiesModel=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -1675,7 +1675,7 @@ export const getKillroyBonus = (account: any, index: any) => {
 // Game: Summoning("AllMasterclassDropz", 0, 0)
 // Shared multiplier applied to AC Tachyons, WW Dust and DB Bones.
 export const getAllMasterclassDropz = (character: any, account: any) => {
-  const killroy = getKillroyBonus(account, 4) ?? 0;
+  const killroy = Math.max(1, getKillRoyShopBonus(account, 4));
   const spelunkShop = getSpelunkingBonus(account, 49) ?? 0; // Turquoise Hardhat
   const vial = getVialsBonusByStat(account?.alchemy?.vials, '7masta') ?? 0;
   const button = getButtonBonus(account, 4) ?? 0;
@@ -1687,7 +1687,7 @@ export const getAllMasterclassDropz = (character: any, account: any) => {
   // card's `effect` tag can't be trusted for this.
   const ratCard = Math.min(getCardLevel(account?.cards, 'fm_rat'), 25);
 
-  const value = (1 + killroy / 100)
+  const value = killroy
     * (1 + spelunkShop / 100)
     * (1 + vial / 100)
     * (1 + button / 100)
@@ -1697,7 +1697,7 @@ export const getAllMasterclassDropz = (character: any, account: any) => {
     * (1 + ratCard / 100);
 
   const sources = [
-    { name: 'Killroy', value: killroy },
+    { name: 'Killroy', value: (killroy - 1) * 100 },
     { name: 'Spelunking Shop (Turquoise Hardhat)', value: spelunkShop },
     { name: 'Vial', value: vial },
     { name: 'Button', value: button },
@@ -1715,7 +1715,7 @@ export const getKillRoyShopBonus = (account: any, index: any) => {
   const opt229 = account?.accountOptions?.[229] ?? 0;
   const opt230 = account?.accountOptions?.[230] ?? 0;
   const opt467 = account?.accountOptions?.[467] ?? 0;
-  const opt468 = account?.accountOptions?.[468] ?? 0;
+  const opt468 = Number(account?.accountOptions?.[468]) || 0;
   const opt469 = account?.accountOptions?.[469] ?? 0;
   const opt470 = account?.accountOptions?.[470] ?? 0;
   const opt471 = account?.accountOptions?.[471] ?? 0;

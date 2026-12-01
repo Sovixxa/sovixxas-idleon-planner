@@ -29,27 +29,45 @@ function renderBreakdown(host,raw){
 function paintBreakdown(host,result){
  if(!result.length){host.innerHTML='<section class="exp-card">No characters found. Load a complete account export.</section>';return;}
  const ch=result.find(c=>c.id===characterId)||result[0];characterId=ch.id;const b=ch[metric];
- const sourceRows=(rows,type)=>rows.map((s,index)=>`<tr><td><button type="button" class="divinity-source-link" data-div-source="${type}:${index}">${esc(s.name)}</button></td><td class="divinity-source-limit">${s.limits?`<strong>${esc(s.limits.kind)}</strong><p>${esc(s.limits.detail)}</p>`:''}</td><td class="divinity-source-value">${s.value===null?'Unavailable':`${fmt(s.value)}${type==='add'?'%':'×'}`} / ${Number.isFinite(s.maximum)?`${fmt(s.maximum)}${type==='add'?'%':'×'}`:'variable'}</td></tr>`).join('');
+ const bonusLabel=(source,type)=>{
+  const unit=type==='add'?'%':'×';
+  const value=source.value===null?'Unavailable':fmt(source.value)+unit;
+  const maximum=Number.isFinite(source.maximum)?fmt(source.maximum)+unit:'variable';
+  return `${value} / ${maximum}`;
+ };
+ const sourceRows=(rows,type)=>rows.map((s,index)=>`<tr><td><button type="button" class="divinity-source-link" data-div-source="${type}:${index}" aria-haspopup="dialog">${esc(s.name)}</button></td><td class="divinity-source-limit">${s.limits?`<strong>${esc(s.limits.kind)}</strong><p>${esc(s.limits.detail)}</p>`:''}</td><td class="divinity-source-value">${bonusLabel(s,type)}</td></tr>`).join('');
  host.innerHTML=`<div class="divinity-breakdown-controls"><label>Character<select aria-label="Divinity breakdown character">${result.map(c=>`<option value="${c.id}" ${c.id===characterId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><div class="skill-tabs" aria-label="Divinity breakdown metric">${[['points','Divinity Points'],['exp','Divinity EXP']].map(([id,label])=>`<button type="button" class="skill-tab ${metric===id?'active':''}" data-div-metric="${id}" aria-pressed="${metric===id}">${label}</button>`).join('')}</div></div><div class="divinity-stats breakdown-stats">${stat((root.DIVINITY_CATALOG?.styles[ch.styleId]?.name||'Style')+' base / hour',fmt(b.base))}${stat('Additive pool',b.pool===null?'Unavailable':fmt(b.pool)+'×')}${stat('Total rate multiplier',b.multiplier===null?'Unavailable':fmt(b.multiplier)+'×')}${stat('Style rate before activity',b.rate===null?'Unavailable':fmt(b.rate)+' / hr')}</div><div class="divinity-source-columns"><section class="exp-card"><h3>Additive bonuses · ${b.pool===null?'Unavailable':'+'+fmt((b.pool-1)*100)+'%'}</h3><p>These percentages add together once.</p><table class="divinity-source-table"><thead><tr><th scope="col">Source</th><th scope="col">Cap / breakpoint</th><th scope="col">Bonus / max</th></tr></thead><tbody>${sourceRows(b.additive,'add')}</tbody></table></section><section class="exp-card"><h3>Separate multipliers</h3><p>Multiply these factors together and by the additive pool.</p><table class="divinity-source-table"><thead><tr><th scope="col">Source</th><th scope="col">Cap / breakpoint</th><th scope="col">Factor / max</th></tr></thead><tbody>${sourceRows(b.multipliers,'multiply')}</tbody></table></section></div>${metric==='exp'&&ch.gear?.some(s=>s.name&&Number.isFinite(s.value))?`<details class="exp-card"><summary>Inside the equipment EXP bonus</summary><p class="muted">These values are already included in the equipment row above.</p><table class="divinity-source-table"><tbody>${ch.gear.filter(s=>s.name&&Number.isFinite(s.value)).map(s=>`<tr><td>${esc(s.name)}</td><td>+${fmt(s.value)}%</td></tr>`).join('')}</tbody></table></details>`:''}`;
  host.querySelector('select').onchange=e=>{characterId=Number(e.target.value);paintBreakdown(host,result);};host.querySelectorAll('[data-div-metric]').forEach(b=>b.onclick=()=>{metric=b.dataset.divMetric;paintBreakdown(host,result);});links(host);
  host.querySelectorAll('[data-div-source]').forEach(button=>button.onclick=()=>{
   const [group,index]=button.dataset.divSource.split(':');
   const source=(group==='add'?b.additive:b.multipliers)[Number(index)];
-  showSourceInfo(host,source,button);
+  showSourceInfo(host,source,button,bonusLabel(source,group));
  });
 }
-function showSourceInfo(host,source,trigger){
+function showSourceInfo(host,source,trigger,bonus){
  host.querySelector('.divinity-source-dialog')?.remove();
- const dialog=document.createElement('dialog');dialog.className='divinity-source-dialog';
- const description=source.name.startsWith('Polytheism')?'Elemental Sorcerer talent that increases Divinity points for all your characters. Uses your highest effective talent level.':source.where;
- dialog.setAttribute('aria-labelledby','divinity-source-title');
- dialog.innerHTML=`<h3 id="divinity-source-title">${esc(source.name)}</h3><p>${esc(description)}</p>${source.limits?`<p class="divinity-source-dialog-limit"><strong>${esc(source.limits.kind)}</strong><br>${esc(source.limits.detail)}</p>`:''}<footer><button type="button" class="secondary" data-source-close>Close</button>${source.page?'<button type="button" class="secondary" data-source-page>Go to page</button>':''}</footer>`;
- host.append(dialog);
- dialog.querySelector('[data-source-close]').onclick=()=>dialog.close();
- dialog.querySelector('[data-source-page]')?.addEventListener('click',()=>{dialog.close();root.dispatchEvent(new CustomEvent('idleon:navigate',{detail:source.page}));});
- dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();}});
- dialog.addEventListener('close',()=>{dialog.remove();if(trigger.isConnected)trigger.focus();});
- dialog.showModal();
+ const detail=document.createElement('section');
+ detail.id='divinitySourceDetail';detail.className='divinity-source-dialog planner-detail-popover';
+ detail.setAttribute('popover','auto');
+ detail.setAttribute('role','dialog');
+ detail.setAttribute('aria-labelledby','divinity-source-title');
+ const descriptions={
+  'Polytheism · shared points bonus':'Uses your highest effective Polytheism level for all characters.',
+  'Shared Beliefs':'Uses your highest effective Shared Beliefs level for all characters.',
+  'Box of Gosh':'Third box bonus for the selected character.',
+  'King Doot · Pet Mart+':'Upgraded Doot multiplies Divinity points by 1.25×.',
+  'Meritocracy · all skill EXP':'Multiplies all skill EXP.',
+  'Legend talent · all skill EXP':'Multiplies all skill EXP.',
+  'All-skill EXP companion':'Includes the upgraded companion bonus.',
+  'Divinity EXP companion':'A separate multiplier to Divinity EXP.',
+  'Guild skill EXP':'Your guild’s skill EXP bonus.'
+ };
+ const description=descriptions[source.name]??source.where?.replace(/ \(client slot \d+\)/,'');
+ detail.innerHTML=`<header class="planner-detail-header"><h3 id="divinity-source-title">${esc(source.name)}</h3><button type="button" class="planner-detail-close" data-source-close popovertarget="divinitySourceDetail" popovertargetaction="hide" aria-label="Close bonus details" autofocus>×</button></header><p><strong>${esc(bonus)}</strong> · Bonus / max</p>${description?`<p>${esc(description)}</p>`:''}${source.limits?`<p class="divinity-source-dialog-limit"><strong>${esc(source.limits.kind)}</strong><br>${esc(source.limits.detail)}</p>`:''}${source.page?'<footer><button type="button" class="secondary" data-source-page>Go to page</button></footer>':''}`;
+ host.append(detail);
+ detail.querySelector('[data-source-page]')?.addEventListener('click',()=>{detail.hidePopover();root.dispatchEvent(new CustomEvent('idleon:navigate',{detail:source.page}));});
+ detail.addEventListener('toggle',event=>{if(event.newState==='closed')detail.remove();});
+ detail.showPopover({source:trigger});
 }
 root.DivinityPlanner={renderCoral,renderBreakdown};
 })(window);

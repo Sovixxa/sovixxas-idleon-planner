@@ -1,4 +1,4 @@
-import { tryToParse, commaNotation, notateNumber } from '@utility/helpers';
+import { tryToParse, commaNotation, notateNumber, lavaLog } from '@utility/helpers';
 import { mineheadUpgrades, upgradeVault, research as researchData, researchGridSquares, items } from '@website-data';
 import { getAtomBonus } from '@parsers/world-3/atomCollider';
 import { getMealsBonusByEffectOrStat } from '@parsers/world-4/cooking';
@@ -12,6 +12,7 @@ import { isJadeBonusUnlocked } from '@parsers/world-6/sneaking';
 import { getOutpostRogBonus } from '@parsers/class-specific/royalGuardian';
 import { getLegendTalentBonus } from '@parsers/world-7/legendTalents';
 import { getJellyReward } from '@parsers/world-7/jellyRewards';
+import { getVaultUpgMaxLevel } from '@parsers/misc/upgradeVault';
 
 // The three mine currency gain upgrades (Miney Farmey I/II, Miney Damagey Synergy). The dashboard
 // alert filter and its `MineUpg{n}` config keys derive from this list; the currency formula below
@@ -66,21 +67,17 @@ export const getMinehead = (idleonData: any, account: any, serverVars: any) => {
   // researchData[9] = grid expansion sizes "cols,rows" pairs (array)
   const gridSizes = researchData?.[9] ?? [];
 
-  // researchData[27] = Glimbo item raw names (array, 13 items)
+  // researchData[27] = Glimbo item raw names
   const glimboItemNames = researchData?.[27] ?? [];
 
-  // researchData[28] = Glimbo cost base values (array, 13 items)
+  // researchData[28] = Glimbo cost base values
   const glimboCostBases = researchData?.[28] ?? [];
 
-  // researchData[26] = upgradeVault index per glimbo trade (array, 13 items)
+  // researchData[26] = upgradeVault index per Glimbo trade
   const glimboVaultIndices = (researchData?.[26] ?? []).map(Number);
 
   // researchData[29] = flag per glimbo trade: '1' means Grid_Bonus[169] multiplies extra levels
   const glimboFlags = researchData?.[29] ?? [];
-
-  // Grid square 169 level - each level adds +1 to the per-trade multiplier for flagged glimbo trades
-  // Formula: extraLevels = (1 + level) * (trades + 1). Uses mode 1 (level), NOT mode 0 (bonus)
-  const grid169Level = getResearchGridBonus(account, 169, 1);
 
   // --- Upgrade QTY helper ---
   // handleUpgradeQTY: MineheadUPG[idx].levelReq * Research[8][idx]
@@ -138,9 +135,10 @@ export const getMinehead = (idleonData: any, account: any, serverVars: any) => {
   const superbitReduction = Math.min(1, isSuperbitUnlocked(account, 'Less_Charge') ? 1 : 0);
   const cloud41Reduction = Math.min(1, account?.equinox?.challenges?.[41]?.current === -1 ? 1 : 0);
   const jadeReduction = Number(isJadeBonusUnlocked(account, 'Depth_Charge_Disposal'));
+  const memoryReduction = Math.min(3, Math.ceil((Number(account?.rawSpelunk?.[18]?.[40]) || 0) / 2));
   const getMinesOpp = (t: any) =>
     Math.round(Math.min(40, Math.max(1,
-      1 - (superbitReduction + cloud41Reduction + jadeReduction)
+      1 - (superbitReduction + cloud41Reduction + jadeReduction + memoryReduction)
       + (Math.floor(t / 3) + Math.floor(t / 7) + Math.floor(t / 13)
         + Math.min(1, Math.floor(t / 15)) + Math.floor(t / 17))
     )));
@@ -198,55 +196,34 @@ export const getMinehead = (idleonData: any, account: any, serverVars: any) => {
   // ROG bonus 3 is "Minehead Currency Gain"; only the selected one is ever above the 1x identity.
   const outpostRogBonus = Math.max(1, getOutpostRogBonus(account, 3));
 
-  const currencyGain =
-    grid129Bonus
-    * (1 + eventShop44)
-    * (1 + grid148Bonus / 100)
-    * outpostRogBonus
-    * (1 + meritBonus / 100)
-    * companionMulti
-    * Math.min(3, 1 + getBonusQTY(6) / 100)
-    * (1 + (
-        getUpgradeQTY(5)
-        + getUpgradeQTY(22)
-        + getUpgradeQTY(28) * Math.log10(Math.max(1, bestHit))
-        + dancingCoral5
-      ) / 100)
-    * (1 + atom13Bonus / 100)
-    * (1 + arcade62Bonus / 100)
-    * (1 + (getLegendTalentBonus(account, 40) ?? 0) / 100)
-    * (1 + getJellyReward(account, 8) / 100)
-    * (1 + (isBundlePurchased(account?.bundles, 'ban_j') ? 1 : 0))
-    * (1 + (grid147Bonus + grid166Bonus + mealMineCurrBonus) / 100)
-    * (1 + getSushiBonus(account, 12) / 100)
-    * (1 + getButtonBonus(account, 1) / 100);
-
-  // Currency/hr breakdown - individual inputs are shown below. The
-  // Miney Farmey I/II/III entries share one additive bracket in currencyGain (as do Cooking Meal
-  // and Research Grid 147/166), so their product only reproduces currencyGain above when at most
-  // one term per bracket is nonzero - otherwise the cross terms make this an approximation.
+  const mineheadBonus = getUpgradeQTY(5) + getUpgradeQTY(22)
+    + getUpgradeQTY(28) * lavaLog(bestHit) + dancingCoral5;
   const getGridName = (idx: number) => (researchGridSquares?.[idx]?.name ?? `Grid ${idx}`).replace(/_/g, ' ');
+  const currencyFactors = [
+    { name: 'Event Shop', value: 1 + eventShop44 },
+    { name: getGridName(148), value: 1 + grid148Bonus / 100 },
+    { name: 'Royal Guardian Outpost', value: outpostRogBonus },
+    { name: 'Merit', value: 1 + meritBonus / 100 },
+    { name: 'Companion', value: companionMulti },
+    { name: 'Opponent reward', value: Math.min(3, 1 + getBonusQTY(6) / 100) },
+    { name: 'Minehead upgrades and Dancing Coral', value: 1 + mineheadBonus / 100 },
+    { name: 'Atom Collider', value: 1 + atom13Bonus / 100 },
+    { name: 'Arcade', value: 1 + arcade62Bonus / 100 },
+    { name: 'White Legend Talent', value: 1 + (getLegendTalentBonus(account, 40) ?? 0) / 100 },
+    { name: 'Jelly Operator', value: 1 + getJellyReward(account, 8) / 100 },
+    { name: 'Bundle', value: 1 + (isBundlePurchased(account?.bundles, 'ban_j') ? 1 : 0) },
+    { name: 'Research Grid and Cooking', value: 1 + (grid147Bonus + grid166Bonus + mealMineCurrBonus) / 100 },
+    { name: 'Sushi Station', value: 1 + getSushiBonus(account, 12) / 100 },
+    { name: 'The Button', value: 1 + getButtonBonus(account, 1) / 100 },
+  ];
+  const currencyGain = currencyFactors.reduce((rate, factor) => rate * factor.value, grid129Bonus);
   const currencyGainBreakdown = {
     statName: 'Currency / hr',
     totalValue: currencyGain,
+    base: grid129Bonus,
     categories: [{
       name: 'Multiplicative',
-      sources: [
-        { name: 'Companion Bonus', value: companionMulti },
-        { name: 'Event Shop', value: 1 + eventShop44 },
-        { name: 'Merit (Tasks)', value: 1 + meritBonus / 100 },
-        { name: 'Royal Guardian Outpost', value: outpostRogBonus },
-        { name: 'Opponent Bonus (capped 3x)', value: Math.min(3, 1 + getBonusQTY(6) / 100) },
-        { name: 'Arcade Shop', value: 1 + arcade62Bonus / 100 },
-        { name: 'White Legend Talent', value: 1 + (getLegendTalentBonus(account, 40) ?? 0) / 100 },
-        { name: 'Jelly Operator', value: 1 + getJellyReward(account, 8) / 100 },
-        { name: 'Bundle', value: 1 + (isBundlePurchased(account?.bundles, 'ban_j') ? 1 : 0) },
-        { name: 'Dancing Coral (Aegean)', value: 1 + dancingCoral5 / 100 },
-        { name: 'Atom Collider (Silicon)', value: 1 + atom13Bonus / 100 },
-        { name: 'Cooking Meal', value: 1 + mealMineCurrBonus / 100 },
-        { name: 'Sushi Station', value: 1 + getSushiBonus(account, 12) / 100 },
-        { name: 'Button Upgrade', value: 1 + getButtonBonus(account, 1) / 100 },
-      ],
+      sources: currencyFactors,
       subSections: [
         {
           name: 'Research Grid',
@@ -262,7 +239,7 @@ export const getMinehead = (idleonData: any, account: any, serverVars: any) => {
           sources: [
             { name: 'Miney Farmey I', value: 1 + getUpgradeQTY(5) / 100 },
             { name: 'Miney Farmey II', value: 1 + getUpgradeQTY(22) / 100 },
-            { name: 'Miney Damagey Synergy', value: 1 + (getUpgradeQTY(28) * Math.log10(Math.max(1, bestHit))) / 100 },
+            { name: 'Miney Damagey Synergy', value: 1 + (getUpgradeQTY(28) * lavaLog(bestHit)) / 100 },
           ]
         }
       ]
@@ -275,6 +252,21 @@ export const getMinehead = (idleonData: any, account: any, serverVars: any) => {
   // Jackpot odds - used in description for upgrade 23
   const getJackpotOdds = () =>
     getUpgradeQTY(23) === 0 ? 0 : 0.01 * (1 + getUpgradeQTY(23) / 100);
+
+  const [columns, rows] = String(gridSizes[Number(upgradeLevels[2]) || 0] ?? '').split(',').map(Number);
+  const board = {
+    columns,
+    rows,
+    goldTiles: Math.round(getUpgradeQTY(8) + getJellyReward(account, 45)),
+    blockers: getUpgradeQTY(10),
+    flags: Math.round(getUpgradeQTY(20)),
+    instantReveals: Math.round(getUpgradeQTY(16)),
+    tileDamage: getUpgradeQTY(9) + getResearchGridBonus(account, 146, 0),
+    bluecrownChance: getUpgradeQTY(14) === 0 ? 0 : Math.min(0.1, (1 + getUpgradeQTY(15) / 100) / 15),
+    bluecrownMulti: getBluecrownMulti(),
+    jackpotChance: getJackpotOdds(),
+    jackpotTiles: Math.round(3 + getUpgradeQTY(24)),
+  };
 
   // --- Upgrades ---
   const upgrades = (mineheadUpgrades ?? []).map((upgrade, idx) => {
@@ -341,7 +333,7 @@ export const getMinehead = (idleonData: any, account: any, serverVars: any) => {
     };
   });
 
-  // --- Glimbo trades (13 items) ---
+  // --- Glimbo trades ---
   const glimbo = glimboItemNames.map((itemName: any, idx: any) => {
     const trades = Number(glimboRaw[idx]) || 0;
     const costBase = Number(glimboCostBases[idx]) || 1;
@@ -362,15 +354,9 @@ export const getMinehead = (idleonData: any, account: any, serverVars: any) => {
     const upgradeName = vaultEntry?.name ?? '';
     const baseMaxLevel = Number(vaultEntry?.maxLevel) || 0;
 
-    // Extra max levels from trades:
-    //   flag='1': (1 + grid169Bonus) * (trades + 1)
-    //   flag='0': (trades + 1)
     const flag = glimboFlags[idx] === '1';
-    const multiplier = flag ? (1 + grid169Level) : 1;
-    const extraLevels = Math.round(multiplier * (trades + 1));
-    const currentMaxLevel = baseMaxLevel + extraLevels;
-    const nextExtraLevels = Math.round(multiplier * (trades + 2));
-    const nextMaxLevel = baseMaxLevel + nextExtraLevels;
+    const currentMaxLevel = getVaultUpgMaxLevel(vaultIdx, baseMaxLevel, account, { flag, trades });
+    const nextMaxLevel = getVaultUpgMaxLevel(vaultIdx, baseMaxLevel, account, { flag, trades: trades + 1 });
     const nextBonusGain = nextMaxLevel - currentMaxLevel;
 
     return {
@@ -408,6 +394,7 @@ export const getMinehead = (idleonData: any, account: any, serverVars: any) => {
     baseDMG,
     currencyGain,
     currencyGainBreakdown,
+    board,
     upgrades,
     opponents,
     glimbo,
@@ -555,7 +542,7 @@ function getDollarValue(idx: any, getUpgradeQTY: any, getBluecrownMulti: any, ge
     case 28: {
       // Miney_Farmey_III: shows per-power-10 bonus and current total
       const qty28 = getUpgradeQTY(28);
-      const logBestHit = Math.log10(Math.max(1, bestHit));
+      const logBestHit = lavaLog(bestHit);
       return `+${commaNotation(qty28)}% Mine Currency per POW 10 of your best ever hit, so +${notateNumber(qty28 * logBestHit, 'Big')}% total`;
     }
 

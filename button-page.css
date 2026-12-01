@@ -1,1 +1,14 @@
-.button-game{max-width:760px;margin:auto;overflow:hidden;border:2px solid #244934;border-radius:8px;background:#03180f;color:#f4f4dc;font-family:Georgia,serif;box-shadow:0 8px 22px #0008}.button-game header{height:38px;display:grid;place-items:center;border-bottom:2px solid #112f21;background:linear-gradient(#1e6940,#0a3b27);color:#d9ff93;font-size:1.25rem;font-weight:900;letter-spacing:.11em;text-shadow:2px 2px #0a2418}.button-bonuses{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:11px 14px 14px;background:radial-gradient(ellipse at bottom,#123a25,#03180f 72%)}.button-bonus{min-height:47px;padding:4px 6px;border-bottom:1px solid #315940;text-align:center}.button-bonus strong,.button-bonus span{display:block;line-height:1.12}.button-bonus strong{font-size:.88rem;color:#fffdf1}.button-bonus span{margin-top:4px;color:#b8ddbe;font-size:.65rem}.button-bonus.locked{opacity:.42;filter:grayscale(1)}.button-loading{padding:20px;text-align:center}@media(max-width:620px){.button-bonuses{grid-template-columns:repeat(2,1fr);padding:8px}.button-game header{font-size:1.05rem}.button-bonus strong{font-size:.72rem}}
+.button-game { max-width: 880px; margin: auto; overflow: hidden; border: 1px solid #765794; border-radius: 9px; background: #21162c; color: #f1e7f9; }
+.button-game + .button-game { margin-top: 12px; }
+.button-game > header { padding: 12px 16px; background: #322142; border-bottom: 1px solid #573d6f; font-size: 1.2rem; font-weight: 800; }
+.button-game > h3 { margin: 12px 16px 0; font-size: 1rem; }
+.button-progress-overview, .button-bonuses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); gap: 7px; padding: 10px 14px; }
+.button-progress-overview > div, .button-bonus { min-width: 0; padding: 8px; border: 1px solid #533969; border-radius: 7px; background: #2d1d3b; overflow-wrap: anywhere; }
+.button-bonus.next { border-color: #c096e1; background: #3c2851; }
+.button-game strong, .button-game span { display: block; }
+.button-game strong { font-size: .87rem; }
+.button-game span, .button-game label { color: #d3bbdf; font-size: .76rem; }
+.button-current-task { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 14px 0; padding: 10px; border: 1px solid #ab81ce; border-radius: 7px; background: #39254d; }
+.button-current-task h3 { margin: 3px 0 0; font-size: .9rem; }
+.button-current-task select { display: block; max-width: min(220px, 63vw); padding: 5px 8px; border: 1px solid #9769bc; border-radius: 6px; color: #f3e8ff; background: #302041; color-scheme: dark; font: inherit; }
+.button-loading { padding: 16px; }

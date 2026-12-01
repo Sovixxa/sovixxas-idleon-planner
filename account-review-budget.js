@@ -3,14 +3,14 @@
 const read=v=>typeof v==='string'?JSON.parse(v):v,key=c=>c.kind+'|'+(c.id??'');
 function pay(save,c){
  let amount=c.amount;
- if(root.ReviewPermanent.wallet(save,c)<amount)throw Error('Insufficient '+key(c));
+ if(!(root.ReviewPermanent.wallet(save,c)>=amount))throw Error('Insufficient '+key(c));
  if(c.kind==='coins'){
   for(const field of Object.keys(save).filter(k=>k==='MoneyBANK'||/^Money_\d+$/.test(k))){const used=Math.min(Number(save[field])||0,amount);save[field]=Number(save[field])-used;amount-=used;if(amount<=0)break;}return;
  }
  if(c.kind==='item'){
   const ids=read(save.ChestOrder),qty=read(save.ChestQuantity);for(let i=0;i<ids.length;i++)if(ids[i]===c.id){const used=Math.min(qty[i],amount);qty[i]-=used;amount-=used;if(amount<=0)break;}save.ChestQuantity=qty;return;
  }
- const path=c.kind==='liquid'?['CauldronInfo',6,Number(c.id.replace('Liquid',''))-1]:c.kind==='meal'?['Meals',2,c.id]:c.kind==='essence'?['Summon',2,c.id]:c.kind==='fountain'?['Holes',9,30+c.id]:c.kind==='particles'?['Divinity',39]:c.kind==='royal'?['OptionsListAccount',324]:c.kind==='gold'?['OptionsListAccount',75]:null;
+ const path=c.kind==='liquid'?['CauldronInfo',6,Number(c.id.replace('Liquid',''))-1]:c.kind==='meal'?['Meals',2,c.id]:c.kind==='essence'?['Summon',2,c.id]:c.kind==='fountain'?['Holes',9,30+c.id]:c.kind==='particles'?['Divinity',39]:root.ReviewPermanent.arcadeWalletPath(save,c.kind);
  if(!path)throw Error('Unsupported wallet '+c.kind);
  let node=save;for(const part of path.slice(0,-1)){node[part]=read(node[part]);node=node[part];}node[path.at(-1)]-=amount;
 }
