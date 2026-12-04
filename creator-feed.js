@@ -5,18 +5,41 @@
   const day = 24 * 60 * 60 * 1000;
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
   const videoId = /^[A-Za-z0-9_-]{11}$/;
+  const publishedFeed = 'https://raw.githubusercontent.com/Sovixxa/sovixxas-idleon-planner/refs/heads/creator-feed/creator-feed.json';
   let pendingChannels;
+
+  async function fetchChannels(url, options) {
+    const response = await fetch(url, { cache: 'no-cache', ...options });
+    if (!response.ok) throw new Error('Video feed unavailable');
+    const data = await response.json();
+    if (!Array.isArray(data?.channels)) throw new Error('Invalid video feed');
+    const channels = data.channels.filter(channel => channel && /^UC[A-Za-z0-9_-]{22}$/.test(channel.id)
+      && typeof channel.name === 'string' && Array.isArray(channel.videos)).map(channel => ({
+      ...channel,
+      videos: channel.videos.filter(video => video && videoId.test(video.id) && typeof video.title === 'string'
+        && Number.isFinite(Date.parse(video.publishedAt))),
+    }));
+    if (!channels.length) throw new Error('Invalid video feed');
+    return channels;
+  }
+
+  async function loadFeed() {
+    const { origin, pathname } = root.location;
+    if (origin === 'https://sovixxa.github.io' && pathname.startsWith('/sovixxas-idleon-planner/')) {
+      try {
+        return await fetchChannels(publishedFeed, {
+          credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(2500),
+        });
+      } catch {
+        // The snapshot shipped with the planner is still available.
+      }
+    }
+    return fetchChannels('creator-feed.json');
+  }
 
   function loadChannels() {
     if (!pendingChannels) {
-      pendingChannels = fetch('creator-feed.json', { cache: 'no-cache' }).then(async response => {
-        if (!response.ok) throw new Error('Video feed unavailable');
-        const data = await response.json();
-        return data.channels.filter(channel => /^UC[A-Za-z0-9_-]{22}$/.test(channel.id)).map(channel => ({
-          ...channel,
-          videos: channel.videos.filter(video => videoId.test(video.id) && Number.isFinite(Date.parse(video.publishedAt))),
-        }));
-      }).finally(() => { pendingChannels = undefined; });
+      pendingChannels = loadFeed().finally(() => { pendingChannels = undefined; });
     }
     return pendingChannels;
   }

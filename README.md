@@ -325,7 +325,7 @@ local modifications are documented in `vendor/idleon-toolbox/README.md`.
 
 Run `npm ci`, then `npx playwright install chromium` to install the locked build and browser-test dependencies. The local server itself still uses only Node. Run `npm run build` followed by `npm run test:release` before deploying. GitHub Pages runs those checks before uploading the built site and checks the deployed HTML afterward. The release checks use synthetic data and need no private account export or game client.
 
-Misc → Creator Feed and the Home video list share the IdleOn uploads from the public YouTube sources in `creator-feed.json`. The updater uses curated IdleOn playlists and explicit IdleOn titles or hashtags. With Python 3 installed, the local server checks for new videos when it starts and every six hours while it runs. The Pages workflow is configured to refresh on deployment and every six hours.
+Misc → Creator Feed and the Home video list share the IdleOn uploads from the public YouTube sources in `creator-feed.json`. The updater uses curated IdleOn playlists and explicit IdleOn titles or hashtags. With Python 3 installed, the local server checks for new videos when it starts and every six hours while it runs. The **Refresh YouTube uploads** workflow publishes the video list to the `creator-feed` branch every six hours without a Pages deployment. The public planner reads that list and uses its Pages snapshot if the request fails.
 
 The feed keeps the last available uploads if a source is unavailable. The local server uses the bundled snapshot whenever its refresh cache is unavailable. Run `python scripts/refresh-creator-feed.py` to update the bundled snapshot manually.
 

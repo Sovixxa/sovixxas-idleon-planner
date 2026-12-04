@@ -1,0 +1,41 @@
+name: Refresh YouTube uploads
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: creator-feed
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Refresh and publish video list
+        shell: bash
+        run: |
+          snapshot_dir="$RUNNER_TEMP/creator-feed"
+          feed_ref=refs/heads/creator-feed
+          if git ls-remote --exit-code origin "$feed_ref" >/dev/null; then
+            git fetch --no-tags --depth=1 origin "$feed_ref"
+            git worktree add --detach "$snapshot_dir" FETCH_HEAD
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then exit "$status"; fi
+            git worktree add --orphan -b creator-feed "$snapshot_dir"
+          fi
+
+          snapshot="$snapshot_dir/creator-feed.json"
+          python3 scripts/refresh-creator-feed.py --output "$snapshot" --previous "$snapshot" \
+            --site-url https://sovixxa.github.io/sovixxas-idleon-planner/
+
+          git -C "$snapshot_dir" add -- creator-feed.json
+          if git -C "$snapshot_dir" diff --cached --quiet; then exit 0; fi
+          git -C "$snapshot_dir" -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Refresh YouTube uploads'
+          git -C "$snapshot_dir" push origin "HEAD:$feed_ref"

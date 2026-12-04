@@ -2,10 +2,11 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
 const root=path.join(__dirname,'dist'),base='http://localhost:7339/planner/';
+const publishedBase='https://sovixxa.github.io/sovixxas-idleon-planner/';
 (async()=>{const browser=await chromium.launch({headless:true});try{
  const page=await browser.newPage({viewport:{width:390,height:844}}),errors=[],requests=[];let failEngine=false,failTools=false;
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>requests.push(r.url()));
- await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.hostname!=='localhost')return route.abort();if(url.pathname.startsWith('/__'))return route.fulfill({contentType:'application/json',body:'{}'});const relative=url.pathname.replace(/^\/planner\//,'');if(failEngine&&relative==='beanstalk-engine.js'){failEngine=false;return route.abort();}if(failTools&&relative==='planner.skills.js'){failTools=false;return route.abort();}const file=path.resolve(root,relative||'index.html');if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:''});return route.fulfill({contentType:({'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.json':'application/json','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream',body:path.extname(file)==='.html'?fs.readFileSync(file,'utf8').replace('</body>','<script>window.unsafeInlineScript=true</script></body>'):fs.readFileSync(file)});});
+ await page.route('**/*',route=>{const url=new URL(route.request().url());if(url.hostname!=='localhost'&&!url.href.startsWith(publishedBase))return route.abort();if(url.pathname.startsWith('/__'))return route.fulfill({contentType:'application/json',body:'{}'});const relative=url.pathname.replace(/^\/(?:planner|sovixxas-idleon-planner)\//,'');if(failEngine&&relative==='beanstalk-engine.js'){failEngine=false;return route.abort();}if(failTools&&relative==='planner.skills.js'){failTools=false;return route.abort();}const file=path.resolve(root,relative||'index.html');if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.fulfill({status:404,body:''});return route.fulfill({contentType:({'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.json':'application/json','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream',body:path.extname(file)==='.html'?fs.readFileSync(file,'utf8').replace('</body>','<script>window.unsafeInlineScript=true</script></body>'):fs.readFileSync(file)});});
  await page.goto(base+'#/credits');await page.locator('#qolSearchOpen').waitFor();
  assert.match(await page.title(),/^Credits/);assert.equal(await page.locator('#navCredits').getAttribute('aria-current'),'page');
  assert(await page.locator('#quickNotes').evaluate(e=>e.classList.contains('collapsed')),'Mobile notes default to collapsed');
@@ -129,5 +130,20 @@ const root=path.join(__dirname,'dist'),base='http://localhost:7339/planner/';
  assert.equal(await page.evaluate(()=>!!window.unsafeInlineScript),false,'Unexpected inline script blocks must be rejected');
  assert.equal(await page.evaluate(()=>{const b=document.createElement('button');b.setAttribute('onclick','window.unsafeInlineExecuted=true');document.body.append(b);b.click();b.remove();return !!window.unsafeInlineExecuted;}),false,'Inline event injection is blocked');
  assert.deepEqual(errors,[]);assert.equal(await page.locator('script[src^="planner.bundle.js"]').count(),1);assert.equal(await page.locator('link[href^="planner.bundle.css"]').count(),1);
+ assert(!requests.some(url=>url.startsWith('https://raw.githubusercontent.com/')),'Local preview uses its own feed');
+
+ const feedUrl='https://raw.githubusercontent.com/Sovixxa/sovixxas-idleon-planner/refs/heads/creator-feed/creator-feed.json';
+ const fallback=JSON.parse(fs.readFileSync(path.join(root,'creator-feed.json'),'utf8'));
+ const channel={...fallback.channels[0],name:'Scheduled feed fixture'};
+ let publishedSnapshot={channels:[channel]};
+ await page.route(feedUrl,route=>route.fulfill({json:publishedSnapshot,headers:{'access-control-allow-origin':'*'}}));
+ await page.goto(publishedBase+'#/credits');
+ await page.waitForFunction(()=>window.CreatorFeed);
+ const publishedChannels=()=>page.evaluate(()=>window.CreatorFeed.loadChannels());
+ assert.equal((await publishedChannels())[0].name,channel.name,'The public planner prefers the scheduled feed');
+ assert(!requests.includes(publishedBase+'creator-feed.json'),'The fallback is loaded only when needed');
+ publishedSnapshot={channels:null};
+ assert.equal((await publishedChannels())[0].name,fallback.channels[0].name,'An invalid scheduled feed uses the Pages snapshot');
+ assert(requests.includes(publishedBase+'creator-feed.json'));
  console.log('Built release: deep links, Back/Forward, reload, skip/focus, lazy import and retry, note quota recovery/download, mobile preference, CSP and subpath assets pass.');
  }finally{await browser.close();}})().catch(error=>{console.error(error.name,String(error.message).split('Call log:')[0]);process.exitCode=1;});
