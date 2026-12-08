@@ -46,7 +46,7 @@
           "publishedAt": "2022-04-19T18:00:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UCCwMJvm72HDTNAKuyUU9UfA",
@@ -94,7 +94,7 @@
           "publishedAt": "2025-11-14T15:41:46+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UCt5WC8O9Jrb-UeNcI5T9BoQ",
@@ -141,7 +141,7 @@
           "publishedAt": "2026-10-28T17:00:15+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UCeXqjMTlrrPAowaK1Vp0wZA",
@@ -189,7 +189,7 @@
           "publishedAt": "2026-10-18T14:00:28+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UCAKkHLbncaqcvu-PPSek1wg",
@@ -199,6 +199,11 @@
         "PLVmPylXlzWWU"
       ],
       "videos": [
+        {
+          "id": "uZkwZkGeVlw",
+          "title": "Dang. Sad that these are our options for a boosted week. BALLOT VOTING GUIDE!",
+          "publishedAt": "2026-12-07T22:46:58+00:00"
+        },
         {
           "id": "d2juxvI7gT8",
           "title": "OMEGA ALCHEMY LIQUID WEEK! What to do, where to do it, and how to maximize those gains!",
@@ -233,14 +238,9 @@
           "id": "8iF1yGTUOds",
           "title": "THE ULTIMATE GOLD FOOD GUIDE! Don't forget to farm your golden food!",
           "publishedAt": "2026-11-24T16:34:53+00:00"
-        },
-        {
-          "id": "86KDMNdh7DQ",
-          "title": "Weak Week. Ballot 26/11/23. Nothing too amazing here to see.",
-          "publishedAt": "2026-11-23T20:53:15+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UCTpm8o0uAPEjiV5Ohnc8zvw",
@@ -293,7 +293,7 @@
           "publishedAt": "2026-11-28T16:00:25+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UCmBVCscSGHs6cFxnFFglB6Q",
@@ -336,7 +336,7 @@
           "publishedAt": "2025-11-19T16:08:43+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UC0m9WSF4_nnh26FmUJOMy-w",
@@ -384,7 +384,7 @@
           "publishedAt": "2026-08-25T20:41:05+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UCMF_RndoMCWjiZybaWRY2UA",
@@ -393,6 +393,11 @@
         "PLSIG2jWllCUeEHuzffDi0PjWYBeYSDTHC"
       ],
       "videos": [
+        {
+          "id": "ht1Fvm0G1ks",
+          "title": "You've Got Godshard Gear but Where's the Golden Food?! | IdleOn Account Review: BugCatcherCam",
+          "publishedAt": "2026-12-07T15:00:31+00:00"
+        },
         {
           "id": "gxH9nggeDyY",
           "title": "Your Vials Are Begging for a Second Chance | IdleOn Account Review: temtation",
@@ -427,14 +432,9 @@
           "id": "EitYCbDWe3A",
           "title": "Golden Food, Godrank 20, and Absolute Suffering | IdleOn Account Review: Lady_yabu",
           "publishedAt": "2026-11-23T15:00:17+00:00"
-        },
-        {
-          "id": "rPYa03spilY",
-          "title": "Your Last Character Isn't Even PRINTING?! | IdleOn Account Review: Buzztech",
-          "publishedAt": "2026-11-21T15:00:17+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     },
     {
       "id": "UCR1YJAUbHVRXk2QoXKxXKlw",
@@ -461,7 +461,7 @@
           "publishedAt": "2026-08-02T10:10:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-07T08:25:56+00:00"
+      "checkedAt": "2026-12-08T02:12:08+00:00"
     }
   ]
 }
