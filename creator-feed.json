@@ -46,7 +46,7 @@
           "publishedAt": "2022-04-19T18:00:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UCCwMJvm72HDTNAKuyUU9UfA",
@@ -94,7 +94,7 @@
           "publishedAt": "2025-08-16T08:18:03+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UCt5WC8O9Jrb-UeNcI5T9BoQ",
@@ -141,13 +141,18 @@
           "publishedAt": "2026-10-28T17:00:15+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UCeXqjMTlrrPAowaK1Vp0wZA",
       "name": "GriffyBit TV",
       "titleSuffix": "| IdleOn",
       "videos": [
+        {
+          "id": "F0I7EvPnWYI",
+          "title": "Dev Code GRIFFYBIT For The BEST Rewards?! It's About Time!! | Stream Vods | IdleOn",
+          "publishedAt": "2026-12-16T14:00:27+00:00"
+        },
         {
           "id": "KebCUS4Zmh4",
           "title": "Can YOU Read?! NOT ME! ACCOUNT REVIEW STREAM?! | Stream Vods | IdleOn",
@@ -182,14 +187,9 @@
           "id": "3l9QcDbvobk",
           "title": "Is This The LONGEST GRIND In The Game?!  | Stream Vods | IdleOn",
           "publishedAt": "2026-10-20T14:00:11+00:00"
-        },
-        {
-          "id": "oUUcWNsh4Ic",
-          "title": "This Might Be THE MOST BROKEN TECH?!  | Stream Vods | IdleOn",
-          "publishedAt": "2026-10-18T14:00:28+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UCAKkHLbncaqcvu-PPSek1wg",
@@ -240,7 +240,7 @@
           "publishedAt": "2026-11-30T20:35:05+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UCTpm8o0uAPEjiV5Ohnc8zvw",
@@ -293,7 +293,7 @@
           "publishedAt": "2026-11-30T18:12:04+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UCmBVCscSGHs6cFxnFFglB6Q",
@@ -336,7 +336,7 @@
           "publishedAt": "2025-11-19T16:08:43+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UC0m9WSF4_nnh26FmUJOMy-w",
@@ -384,7 +384,7 @@
           "publishedAt": "2026-08-29T19:04:35+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UCMF_RndoMCWjiZybaWRY2UA",
@@ -393,6 +393,11 @@
         "PLSIG2jWllCUeEHuzffDi0PjWYBeYSDTHC"
       ],
       "videos": [
+        {
+          "id": "YP8s3zN6tSM",
+          "title": "The Account Is Alive! The Progression? Questionable | IdleOn Account Review: i lost my main",
+          "publishedAt": "2026-12-16T15:00:03+00:00"
+        },
         {
           "id": "0NVSqow7ohc",
           "title": "Your Account Is Too Advanced for These Mistakes| IdleOn Account Review: dyaren",
@@ -427,14 +432,9 @@
           "id": "UkiAXNVn_mU",
           "title": "This Account Needs More Than a Prayer | IdleOn Account Review: tarpos",
           "publishedAt": "2026-12-01T15:00:14+00:00"
-        },
-        {
-          "id": "Yo53EEqG7Zo",
-          "title": "This Account Has a Billion Problems to Solve | IdleOn Account Review: MattRyan",
-          "publishedAt": "2026-11-29T15:00:35+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     },
     {
       "id": "UCR1YJAUbHVRXk2QoXKxXKlw",
@@ -461,7 +461,7 @@
           "publishedAt": "2026-08-02T10:10:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-16T08:39:43+00:00"
+      "checkedAt": "2026-12-16T21:09:36+00:00"
     }
   ]
 }
