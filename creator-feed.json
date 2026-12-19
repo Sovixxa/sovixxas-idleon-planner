@@ -46,7 +46,7 @@
           "publishedAt": "2022-04-19T18:00:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UCCwMJvm72HDTNAKuyUU9UfA",
@@ -94,12 +94,17 @@
           "publishedAt": "2025-08-16T08:18:03+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UCt5WC8O9Jrb-UeNcI5T9BoQ",
       "name": "GriffyBit",
       "videos": [
+        {
+          "id": "e_Z1mCs68RM",
+          "title": "Double Lotus Is A GAME CHANGER! #idleon #legendsofidleon #griffybit",
+          "publishedAt": "2026-12-19T17:00:03+00:00"
+        },
         {
           "id": "0DMzIlrBBVc",
           "title": "Sneaking Build To Get You To Start RAMPING #idleon #legendsofidleon #griffybit",
@@ -134,20 +139,20 @@
           "id": "C2oiRVIpmq8",
           "title": "IdleOn's Most FRUSTRATING Mechanic | IdleOn F2P Guide Next Chapter Ep.5",
           "publishedAt": "2026-10-28T18:00:03+00:00"
-        },
-        {
-          "id": "-qjHY1_QxZI",
-          "title": "Why you NEED Cranium Cooking right now! 🔥 #idleon #legendsofidleon #griffybit",
-          "publishedAt": "2026-10-28T17:00:15+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UCeXqjMTlrrPAowaK1Vp0wZA",
       "name": "GriffyBit TV",
       "titleSuffix": "| IdleOn",
       "videos": [
+        {
+          "id": "vWh7bMo-ynw",
+          "title": "The New GIFTMAS EVENT Has Arrived!! Are You Ready?! | Stream Vods | IdleOn",
+          "publishedAt": "2026-12-19T14:00:22+00:00"
+        },
         {
           "id": "F0I7EvPnWYI",
           "title": "Dev Code GRIFFYBIT For The BEST Rewards?! It's About Time!! | Stream Vods | IdleOn",
@@ -182,14 +187,9 @@
           "id": "LfXF63Eul_U",
           "title": "Is The New HALLOWEEN EVENT ANY GOOD?!  | Stream Vods | IdleOn",
           "publishedAt": "2026-10-23T14:00:35+00:00"
-        },
-        {
-          "id": "3l9QcDbvobk",
-          "title": "Is This The LONGEST GRIND In The Game?!  | Stream Vods | IdleOn",
-          "publishedAt": "2026-10-20T14:00:11+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UCAKkHLbncaqcvu-PPSek1wg",
@@ -240,7 +240,7 @@
           "publishedAt": "2026-12-03T19:52:10+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UCTpm8o0uAPEjiV5Ohnc8zvw",
@@ -253,14 +253,14 @@
       ],
       "videos": [
         {
+          "id": "OdkqPy1Rxqw",
+          "title": "The BEST BUDGET Packs To Buy For MAXIMUM GAIN!!!",
+          "publishedAt": "2026-12-19T16:00:38+00:00"
+        },
+        {
           "id": "hWKYgS0ALBk",
           "title": "Most INSANE Bonus GONE for 45 WEEKS?!! Ft. Zadavii",
           "publishedAt": "2026-12-16T23:45:35+00:00"
-        },
-        {
-          "id": "OdkqPy1Rxqw",
-          "title": "JUICE Your Account For Only $499.99!!",
-          "publishedAt": "2026-12-16T14:51:40+00:00"
         },
         {
           "id": "FuHvqqMZ-DQ",
@@ -274,7 +274,7 @@
         },
         {
           "id": "1x8mPyvI3RA",
-          "title": "Don't Be A Smooth Brain Coral Watch THIS!!",
+          "title": "The BIGGEST NERF In IdleOn History...",
           "publishedAt": "2026-12-06T16:00:07+00:00"
         },
         {
@@ -293,7 +293,7 @@
           "publishedAt": "2026-12-01T19:07:36+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UCmBVCscSGHs6cFxnFFglB6Q",
@@ -336,7 +336,7 @@
           "publishedAt": "2025-11-19T16:08:43+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UC0m9WSF4_nnh26FmUJOMy-w",
@@ -384,7 +384,7 @@
           "publishedAt": "2026-08-29T19:04:35+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UCMF_RndoMCWjiZybaWRY2UA",
@@ -393,6 +393,11 @@
         "PLSIG2jWllCUeEHuzffDi0PjWYBeYSDTHC"
       ],
       "videos": [
+        {
+          "id": "L5kisKdeeIE",
+          "title": "Your Tome Is Getting a FULL AUDIT | IdleOn Account Review: ritzyhail",
+          "publishedAt": "2026-12-19T15:00:22+00:00"
+        },
         {
           "id": "ZbaPEpGKh7I",
           "title": "One Account, Two DBs, and a LOT of SuperChows | IdleOn Account Review: qyra",
@@ -427,14 +432,9 @@
           "id": "ht1Fvm0G1ks",
           "title": "You've Got Godshard Gear but Where's the Golden Food?! | IdleOn Account Review: BugCatcherCam",
           "publishedAt": "2026-12-07T15:00:31+00:00"
-        },
-        {
-          "id": "gxH9nggeDyY",
-          "title": "Your Vials Are Begging for a Second Chance | IdleOn Account Review: temtation",
-          "publishedAt": "2026-12-05T15:00:15+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     },
     {
       "id": "UCR1YJAUbHVRXk2QoXKxXKlw",
@@ -461,7 +461,7 @@
           "publishedAt": "2026-08-02T10:10:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-19T12:22:52+00:00"
+      "checkedAt": "2026-12-19T17:12:42+00:00"
     }
   ]
 }
