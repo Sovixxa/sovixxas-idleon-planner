@@ -46,7 +46,7 @@
           "publishedAt": "2022-04-19T18:00:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UCCwMJvm72HDTNAKuyUU9UfA",
@@ -94,7 +94,7 @@
           "publishedAt": "2025-08-16T08:18:03+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UCt5WC8O9Jrb-UeNcI5T9BoQ",
@@ -141,7 +141,7 @@
           "publishedAt": "2026-10-28T18:00:03+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UCeXqjMTlrrPAowaK1Vp0wZA",
@@ -189,7 +189,7 @@
           "publishedAt": "2026-10-30T13:00:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UCAKkHLbncaqcvu-PPSek1wg",
@@ -240,7 +240,7 @@
           "publishedAt": "2026-12-07T01:24:19+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UCTpm8o0uAPEjiV5Ohnc8zvw",
@@ -253,6 +253,16 @@
       ],
       "videos": [
         {
+          "id": "VHKFSHYOacY",
+          "title": "What To Do With Your FREE ACCOUNT Bonus??",
+          "publishedAt": "2026-12-22T16:00:23+00:00"
+        },
+        {
+          "id": "w7ZjN0QF4OA",
+          "title": "GOD Tier Bonuses Won't Be Back For A YEAR?! Ft. Seavik",
+          "publishedAt": "2026-12-22T02:55:48+00:00"
+        },
+        {
           "id": "npan8GTcipE",
           "title": "Get STATUE WEEK Done FAST (EASY!!)",
           "publishedAt": "2026-12-21T16:00:38+00:00"
@@ -261,11 +271,6 @@
           "id": "DRGy9RVI_Js",
           "title": "ULTIMATE IdleOn Gem Farming Guide",
           "publishedAt": "2026-12-20T21:17:37+00:00"
-        },
-        {
-          "id": "VHKFSHYOacY",
-          "title": "What To Do With Your FREE ACCOUNT Bonus??",
-          "publishedAt": "2026-12-20T21:14:25+00:00"
         },
         {
           "id": "zeAG4xkSA8k",
@@ -286,14 +291,9 @@
           "id": "FuHvqqMZ-DQ",
           "title": "MULTIPLE INSANE New Tech Discovered!! MUST DO!!!",
           "publishedAt": "2026-12-15T22:55:17+00:00"
-        },
-        {
-          "id": "8rWDeyiFR6A",
-          "title": "EVERYTHING You NEED To Know About ORE MUNCHERS!!",
-          "publishedAt": "2026-12-14T00:06:20+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UCmBVCscSGHs6cFxnFFglB6Q",
@@ -336,7 +336,7 @@
           "publishedAt": "2025-11-19T16:08:43+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UC0m9WSF4_nnh26FmUJOMy-w",
@@ -384,7 +384,7 @@
           "publishedAt": "2026-08-29T19:04:35+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UCMF_RndoMCWjiZybaWRY2UA",
@@ -434,7 +434,7 @@
           "publishedAt": "2026-12-07T15:00:31+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     },
     {
       "id": "UCR1YJAUbHVRXk2QoXKxXKlw",
@@ -461,7 +461,7 @@
           "publishedAt": "2026-08-02T10:10:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-22T14:13:18+00:00"
+      "checkedAt": "2026-12-22T23:13:50+00:00"
     }
   ]
 }
