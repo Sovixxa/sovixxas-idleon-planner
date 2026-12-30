@@ -46,7 +46,7 @@
           "publishedAt": "2022-04-19T18:00:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UCCwMJvm72HDTNAKuyUU9UfA",
@@ -94,7 +94,7 @@
           "publishedAt": "2025-08-16T08:18:03+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UCt5WC8O9Jrb-UeNcI5T9BoQ",
@@ -141,13 +141,18 @@
           "publishedAt": "2026-11-07T19:15:17+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UCeXqjMTlrrPAowaK1Vp0wZA",
       "name": "GriffyBit TV",
       "titleSuffix": "| IdleOn",
       "videos": [
+        {
+          "id": "F0aL2MiypBg",
+          "title": "These Crystal Skulls Give INSANE DROP RATE MULTI?! Dont Sleep On THESE! | Stream Vods | IdleOn",
+          "publishedAt": "2026-12-30T14:00:09+00:00"
+        },
         {
           "id": "GpF4j7PTnFI",
           "title": "HUGE STATUE WEEK?! DONT MISS OUT ON THIS?! Code: GRIFFYBIT?! | Stream Vods | IdleOn",
@@ -182,14 +187,9 @@
           "id": "WcPRqiy08Lw",
           "title": "What Is The Current State Of IdleOn Like?! | Stream Vods | IdleOn",
           "publishedAt": "2026-11-17T14:00:03+00:00"
-        },
-        {
-          "id": "Sht76aq_MMU",
-          "title": "*NEW* THIS CAPE RACK IS THE MOST INSANE QOL?! | Stream Vods | IdleOn",
-          "publishedAt": "2026-11-04T14:00:07+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UCAKkHLbncaqcvu-PPSek1wg",
@@ -240,7 +240,7 @@
           "publishedAt": "2026-12-07T01:24:19+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UCTpm8o0uAPEjiV5Ohnc8zvw",
@@ -293,7 +293,7 @@
           "publishedAt": "2026-12-16T23:45:35+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UCmBVCscSGHs6cFxnFFglB6Q",
@@ -336,7 +336,7 @@
           "publishedAt": "2025-11-19T16:08:43+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UC0m9WSF4_nnh26FmUJOMy-w",
@@ -384,7 +384,7 @@
           "publishedAt": "2026-08-29T19:04:35+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UCMF_RndoMCWjiZybaWRY2UA",
@@ -434,7 +434,7 @@
           "publishedAt": "2026-12-07T15:00:31+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     },
     {
       "id": "UCR1YJAUbHVRXk2QoXKxXKlw",
@@ -461,7 +461,7 @@
           "publishedAt": "2026-08-02T10:10:18+00:00"
         }
       ],
-      "checkedAt": "2026-12-29T20:03:51+00:00"
+      "checkedAt": "2026-12-30T23:48:01+00:00"
     }
   ]
 }
